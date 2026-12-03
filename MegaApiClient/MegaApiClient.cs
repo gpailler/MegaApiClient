@@ -1365,13 +1365,8 @@
         while (true)
         {
           var hash = sha256.ComputeHash(buffer);
-          var hashPrefix = BitConverter.ToUInt32(hash, 0);
-
-          if (BitConverter.IsLittleEndian)
-          {
-            Array.Reverse(hash);
-            hashPrefix = BitConverter.ToUInt32(hash, 0);
-          }
+          // MEGA checks the first 4 bytes of the hash, read as a big-endian uint32
+          var hashPrefix = ((uint)hash[0] << 24) | ((uint)hash[1] << 16) | ((uint)hash[2] << 8) | hash[3];
 
           if (hashPrefix <= threshold)
           {
