@@ -115,6 +115,19 @@
     [JsonProperty("fa")]
     private string SerializedFileAttributes { get; set; }
 
+    /// <summary>
+    /// Length of the id of a node (the id of a user is longer)
+    /// </summary>
+    internal const int IdLength = 8;
+
+    /// <summary>
+    /// Handle of a key serialized as "handle:key"
+    /// </summary>
+    internal static string GetKeyHandle(string serializedKey)
+    {
+      return serializedKey.Substring(0, Math.Max(0, serializedKey.IndexOf(":", StringComparison.Ordinal)));
+    }
+
     [OnDeserialized]
     public void OnDeserialized(StreamingContext ctx)
     {
@@ -138,8 +151,16 @@
 
         // There are cases where the SerializedKey property contains multiple keys separated with /
         // This can occur when a folder is shared and the parent is shared too.
-        // Both keys are working so we use the first one
-        var serializedKey = SerializedKey.Split('/')[0];
+        // Both keys are working so we use the first one, except when it is encrypted with
+        // an unknown share key (the one encrypted with a known share key is used instead)
+        var serializedKeys = SerializedKey.Split('/');
+        var sharedSerializedKey = _sharedKeys == null
+          ? null
+          : serializedKeys.FirstOrDefault(x => _sharedKeys.Any(y => y.Id == GetKeyHandle(x)));
+        var serializedKey = sharedSerializedKey != null && GetKeyHandle(serializedKeys[0]).Length == IdLength
+          ? sharedSerializedKey
+          : serializedKeys[0];
+
         var splitPosition = serializedKey.IndexOf(":", StringComparison.Ordinal);
         var encryptedKey = serializedKey.Substring(splitPosition + 1).FromBase64();
 
@@ -169,6 +190,13 @@
         }
 
         FullKey = Crypto.DecryptKey(encryptedKey, _masterKey);
+
+        if (SharedKey == null && sharedSerializedKey != null)
+        {
+          // Node of the user which is also shared
+          var sharedKey = _sharedKeys.First(x => x.Id == GetKeyHandle(sharedSerializedKey));
+          SharedKey = Type == NodeType.Directory ? Crypto.DecryptKey(sharedKey.Key.FromBase64(), _masterKey) : FullKey;
+        }
 
         if (Type == NodeType.File)
         {

@@ -7,53 +7,57 @@
 
   internal class ShareNodeRequest : RequestBase
   {
-    public ShareNodeRequest(INode node, byte[] masterKey, IEnumerable<INode> nodes)
+    /// <param name="node">Node to share</param>
+    /// <param name="shareKey">Share key of the node</param>
+    /// <param name="nodes">Nodes of the account when the share key is not already used by a share (or null)</param>
+    /// <param name="masterKey">
+    /// Master key for the accounts sending their share keys to Mega (or null for the accounts
+    /// storing them in the ^!keys attribute)
+    /// </param>
+    public ShareNodeRequest(INode node, byte[] shareKey, IEnumerable<INode> nodes, byte[] masterKey = null)
       : base("s2")
     {
       Id = node.Id;
       Options = new object[] { new { r = 0, u = "EXP" } };
 
-      var nodeCrypto = (INodeCrypto)node;
-      var uncryptedSharedKey = nodeCrypto.SharedKey;
-      if (uncryptedSharedKey == null)
+      // Both fields are still required when the share key is stored in the ^!keys attribute
+      SharedKey = (masterKey == null ? new byte[16] : Crypto.EncryptKey(shareKey, masterKey)).ToBase64();
+      HandleAuth = (masterKey == null ? new byte[16] : Crypto.EncryptKey((node.Id + node.Id).ToBytes(), masterKey)).ToBase64();
+
+      if (nodes != null)
       {
-        uncryptedSharedKey = Crypto.CreateAesKey();
+        AddShareData(node, shareKey, nodes);
       }
+    }
 
-      SharedKey = Crypto.EncryptKey(uncryptedSharedKey, masterKey).ToBase64();
-
-      if (nodeCrypto.SharedKey == null)
+    private void AddShareData(INode node, byte[] shareKey, IEnumerable<INode> nodes)
+    {
+      Share = new ShareData(node.Id);
+      foreach (var sharedNode in new[] { node }.Concat(GetRecursiveChildren(nodes.ToArray(), node)))
       {
-        Share = new ShareData(node.Id);
-
-        Share.AddItem(node.Id, nodeCrypto.FullKey, uncryptedSharedKey);
-
-        // Add all children
-        var allChildren = GetRecursiveChildren(nodes.ToArray(), node);
-        foreach (var child in allChildren)
-        {
-          Share.AddItem(child.Id, ((INodeCrypto)child).FullKey, uncryptedSharedKey);
-        }
+        Share.AddItem(sharedNode.Id, ((INodeCrypto)sharedNode).FullKey, shareKey);
       }
-
-      var handle = (node.Id + node.Id).ToBytes();
-      HandleAuth = Crypto.EncryptKey(handle, masterKey).ToBase64();
     }
 
     private IEnumerable<INode> GetRecursiveChildren(INode[] nodes, INode parent)
     {
+      var parentIds = new Dictionary<string, string>();
+      foreach (var node in nodes)
+      {
+        parentIds[node.Id] = node.ParentId;
+      }
+
       foreach (var node in nodes.Where(x => x.Type == NodeType.Directory || x.Type == NodeType.File))
       {
         var parentId = node.Id;
-        do
+        while (parentId != null && parentIds.TryGetValue(parentId, out parentId))
         {
-          parentId = nodes.FirstOrDefault(x => x.Id == parentId)?.ParentId;
           if (parentId == parent.Id)
           {
             yield return node;
             break;
           }
-        } while (parentId != null);
+        }
       }
     }
 

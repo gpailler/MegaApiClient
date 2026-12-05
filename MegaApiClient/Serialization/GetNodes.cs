@@ -32,11 +32,13 @@
   internal class GetNodesResponse
   {
     private readonly byte[] _masterKey;
+    private readonly IEnumerable<SharedKey> _additionalSharedKeys;
     private List<SharedKey> _sharedKeys;
 
-    public GetNodesResponse(byte[] masterKey)
+    public GetNodesResponse(byte[] masterKey, IEnumerable<SharedKey> additionalSharedKeys = null)
     {
       _masterKey = masterKey;
+      _additionalSharedKeys = additionalSharedKeys;
     }
 
     public Node[] Nodes { get; private set; }
@@ -56,6 +58,16 @@
     [OnDeserialized]
     public void OnDeserialized(StreamingContext ctx)
     {
+      if (_additionalSharedKeys != null)
+      {
+        // Share keys coming from the ^!keys attribute replace the ones returned with the nodes
+        var sharedKeys = _additionalSharedKeys.ToList();
+        sharedKeys.AddRange((_sharedKeys ?? new List<SharedKey>()).Where(x => sharedKeys.All(y => y.Id != x.Id)).ToList());
+        _sharedKeys = sharedKeys;
+      }
+
+      _sharedKeys = _sharedKeys ?? new List<SharedKey>();
+
       var tempNodes = JsonConvert.DeserializeObject<Node[]>(NodesSerialized.ToString(), new NodeConverter(_masterKey, ref _sharedKeys));
 
       UnsupportedNodes = tempNodes.Where(x => x.EmptyKey).ToArray();

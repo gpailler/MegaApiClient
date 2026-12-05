@@ -1,16 +1,19 @@
 ﻿namespace CG.Web.MegaApiClient.Serialization
 {
   using System;
+  using System.Collections.Generic;
   using Newtonsoft.Json;
   using Newtonsoft.Json.Linq;
 
   internal class GetNodesResponseConverter : JsonConverter
   {
     private readonly byte[] _masterKey;
+    private readonly IEnumerable<SharedKey> _additionalSharedKeys;
 
-    public GetNodesResponseConverter(byte[] masterKey)
+    public GetNodesResponseConverter(byte[] masterKey, IEnumerable<SharedKey> additionalSharedKeys = null)
     {
       _masterKey = masterKey;
+      _additionalSharedKeys = additionalSharedKeys;
     }
 
     public override bool CanConvert(Type objectType)
@@ -27,7 +30,7 @@
 
       var jObject = JObject.Load(reader);
 
-      var target = new GetNodesResponse(_masterKey);
+      var target = new GetNodesResponse(_masterKey, _additionalSharedKeys);
 
       var jObjectReader = jObject.CreateReader();
       jObjectReader.Culture = reader.Culture;
