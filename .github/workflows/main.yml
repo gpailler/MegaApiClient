@@ -83,13 +83,13 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Install DocFX
-        run: nuget install docfx.console -Version 2.58.9
+        run: dotnet tool install --global docfx --version 2.82.0
 
       - name: Build documentation
         run: |
-          ./docfx.console.2.58.9/tools/docfx.exe metadata ./docs/docfx.json
-          ./docfx.console.2.58.9/tools/docfx.exe build ./docs/docfx.json --globalMetadata "{'_appFooter': 'Copyright © 2013-2024 - Gregoire Pailler - MegaApiClient ${{ needs.build.outputs.semVer }}'}"
-          
+          docfx metadata ./docs/docfx.json
+          docfx build ./docs/docfx.json --metadata "_appFooter=Copyright © 2013-2026 - Gregoire Pailler - MegaApiClient ${{ needs.build.outputs.semVer }}"
+
       - name: Upload Documentation
         uses: actions/upload-artifact@v7
         with:
