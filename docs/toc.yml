@@ -1,6 +1,7 @@
 - name: Home
   href: index.md
 - name: Documentation
-  href: xref:installation
+  href: articles/
 - name: API
-  href: xref:CG.Web.MegaApiClient.MegaApiClient
+  href: api/
+  topicHref: api/CG.Web.MegaApiClient.MegaApiClient.yml
