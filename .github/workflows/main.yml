@@ -14,6 +14,11 @@ on:
   pull_request_target:
   # Branches without pull request, or changing this workflow, are built on demand
   workflow_dispatch:
+    inputs:
+      deploy-documentation:
+        description: Deploy the documentation (main branch only)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -156,8 +161,8 @@ jobs:
   deploy-doc:
     name: Deploy documentation 🚀📚
     needs: [ doc, deploy-release ]
-    # Deployed with a release, or on demand from the main branch (workflow_dispatch)
-    if: ${{ !cancelled() && needs.doc.result == 'success' && (needs.deploy-release.result == 'success' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')) }}
+    # Deployed with a release, or on demand from the main branch (workflow_dispatch with the option checked)
+    if: ${{ !cancelled() && needs.doc.result == 'success' && (needs.deploy-release.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.deploy-documentation && github.ref == 'refs/heads/main')) }}
     runs-on: ubuntu-latest
     permissions:
       pages: write # GitHub Pages deployment
