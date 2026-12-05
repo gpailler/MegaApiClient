@@ -29,13 +29,13 @@ jobs:
     if: ${{ github.event_name != 'pull_request_target' || github.event.pull_request.head.repo.full_name != github.repository }}
     runs-on: windows-latest
     outputs:
-      semVer: ${{ steps.gitversion.outputs.semVer }}
+      version: ${{ steps.version.outputs.version }}
     steps:
       - name: Check out repository code
         uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 0 # Full history is required by GitVersion
+          fetch-depth: 0 # Full history is required by MinVer
           persist-credentials: false
 
       - name: Install .NET SDK
@@ -43,23 +43,17 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      - name: Install GitVersion
-        uses: gittools/actions/gitversion/setup@v0.9.14
-        with:
-          versionSpec: '5.x'
-
-      - name: Run GitVersion
-        id: gitversion
-        uses: gittools/actions/gitversion/execute@v0.9.14
-        with:
-          updateAssemblyInfo: true
-          updateAssemblyInfoFilename: './GlobalAssemblyInfo.cs'
-
       - name: Build
         run: dotnet build --configuration ${{ env.CONFIGURATION }} ./MegaApiClient/
 
       - name: Create NuGet package
-        run: dotnet pack --configuration ${{ env.CONFIGURATION }} ./MegaApiClient/ --no-restore --no-build --output ./artifacts/ -p:PackageVersion=${{ env.GITVERSION_NUGETVERSION }}
+        run: dotnet pack --configuration ${{ env.CONFIGURATION }} ./MegaApiClient/ --no-restore --no-build --output ./artifacts/
+
+      - name: Get version
+        id: version
+        run: |
+          $version = dotnet msbuild ./MegaApiClient/ -t:MinVer -getProperty:MinVerVersion -p:TargetFramework=netstandard2.0
+          "version=$version" >> $env:GITHUB_OUTPUT
 
       - name: Upload NuGet packages
         uses: actions/upload-artifact@v7
@@ -125,7 +119,7 @@ jobs:
       - name: Build documentation
         run: |
           docfx metadata ./docs/docfx.json
-          docfx build ./docs/docfx.json --metadata "_appFooter=Copyright © 2013-2026 - Gregoire Pailler - MegaApiClient ${{ needs.build.outputs.semVer }}"
+          docfx build ./docs/docfx.json --metadata "_appFooter=Copyright © 2013-2026 - Gregoire Pailler - MegaApiClient ${{ needs.build.outputs.version }}"
 
       - name: Upload Documentation
         uses: actions/upload-artifact@v7
