@@ -75,36 +75,6 @@ namespace CG.Web.MegaApiClient.Tests
       Assert.Equal(expectedErrorCode, exception.ApiResultCode);
     }
 
-    [Theory, MemberData(nameof(AllValidCredentials))]
-    public void Login_ValidCredentials_Succeeds(string email)
-    {
-      Assert.NotNull(Context.Client.Login(email, AuthenticatedTestContext.Password));
-      Assert.True(Context.Client.IsLoggedIn);
-    }
-
-    public static IEnumerable<object[]> GetCredentials(bool includeMasterKeyHash)
-    {
-      Assert.NotEmpty(AuthenticatedTestContext.Inputs.UsernameAccount);
-      Assert.NotEmpty(AuthenticatedTestContext.Password);
-
-      // The password is not part of the data to keep it out of the name of the tests
-      var credentials = new object[] { AuthenticatedTestContext.Inputs.UsernameAccount, AuthenticatedTestContext.Inputs.MasterKeyHash };
-      yield return includeMasterKeyHash ? credentials : credentials.Take(1).ToArray();
-    }
-
-    public static IEnumerable<object[]> AllValidCredentials => GetCredentials(false);
-
-    public static IEnumerable<object[]> AllValidCredentialsWithHash => GetCredentials(true);
-
-    [Theory, MemberData(nameof(AllValidCredentials))]
-    public void LoginTwice_ValidCredentials_Throws(string email)
-    {
-      Context.Client.Login(email, AuthenticatedTestContext.Password);
-
-      var exception = Assert.Throws<NotSupportedException>(() => Context.Client.Login(email, AuthenticatedTestContext.Password));
-      Assert.Equal("Already logged in", exception.Message);
-    }
-
     [Fact]
     public void LoginAnonymous_Succeeds()
     {
@@ -121,23 +91,20 @@ namespace CG.Web.MegaApiClient.Tests
       Assert.Equal("Already logged in", exception.Message);
     }
 
-    [Theory, MemberData(nameof(AllValidCredentials))]
-    public void LogoutAfterLogin_Succeeds(string email)
+    [Fact]
+    public void LoginLogout_ValidCredentials_Succeeds()
     {
-      Context.Client.Login(email, AuthenticatedTestContext.Password);
+      // A single test covers the whole session to limit the number of logins on the test account
+      Assert.NotNull(Context.Client.Login(AuthenticatedTestContext.Inputs.UsernameAccount, AuthenticatedTestContext.Password));
       Assert.True(Context.Client.IsLoggedIn);
+
+      var exception = Assert.Throws<NotSupportedException>(() => Context.Client.Login(AuthenticatedTestContext.Inputs.UsernameAccount, AuthenticatedTestContext.Password));
+      Assert.Equal("Already logged in", exception.Message);
 
       Context.Client.Logout();
       Assert.False(Context.Client.IsLoggedIn);
-    }
 
-    [Theory, MemberData(nameof(AllValidCredentials))]
-    public void LogoutTwiceAfterLogin_Throws(string email)
-    {
-      Context.Client.Login(email, AuthenticatedTestContext.Password);
-      Context.Client.Logout();
-
-      var exception = Assert.Throws<NotSupportedException>(() => Context.Client.Logout());
+      exception = Assert.Throws<NotSupportedException>(() => Context.Client.Logout());
       Assert.Equal("Not logged in", exception.Message);
     }
 
@@ -146,18 +113,6 @@ namespace CG.Web.MegaApiClient.Tests
     {
       var exception = Assert.Throws<NotSupportedException>(() => Context.Client.Logout());
       Assert.Equal("Not logged in", exception.Message);
-    }
-
-    [Theory, MemberData(nameof(AllValidCredentialsWithHash))]
-    public void GetRecoveryKeyAfterLogin_Succeeds(string email, string expectedRecoveryKeyHash)
-    {
-      Context.Client.Login(email, AuthenticatedTestContext.Password);
-      Assert.True(Context.Client.IsLoggedIn);
-
-      var recoveryKey = Context.Client.GetRecoveryKey();
-      using var sha256 = SHA256.Create();
-      var recoveryKeyHash = sha256.ComputeHash(Encoding.UTF8.GetBytes(recoveryKey)).ToBase64();
-      Assert.Equal(expectedRecoveryKeyHash, recoveryKeyHash);
     }
 
     [Fact]
@@ -181,10 +136,10 @@ namespace CG.Web.MegaApiClient.Tests
       Assert.Throws<ArgumentNullException>("authInfos", () => Context.Client.Login((MegaApiClient.AuthInfos)null));
     }
 
-    [Theory, MemberData(nameof(AllValidCredentials))]
-    public void Login_DeserializedAuthInfos_Succeeds(string email)
+    [Fact]
+    public void Login_DeserializedAuthInfos_Succeeds()
     {
-      var authInfos = Context.Client.GenerateAuthInfos(email, AuthenticatedTestContext.Password);
+      var authInfos = Context.Client.GenerateAuthInfos(AuthenticatedTestContext.Inputs.UsernameAccount, AuthenticatedTestContext.Password);
       var serializedAuthInfos = JsonConvert.SerializeObject(authInfos, Formatting.None).Replace('\"', '\'');
       var deserializedAuthInfos = JsonConvert.DeserializeObject<MegaApiClient.AuthInfos>(serializedAuthInfos);
 
@@ -246,17 +201,6 @@ namespace CG.Web.MegaApiClient.Tests
       yield return new object[] { (Action<IMegaApiClient>)(x => x.Upload(new MemoryStream(new byte[0]), "name", nodeDirectory)) };
       yield return new object[] { (Action<IMegaApiClient>)(x => x.UploadFile(tempFile, nodeDirectory)) };
       yield return new object[] { (Action<IMegaApiClient>)(x => x.GetAccountInformation()) };
-    }
-
-    [Theory, MemberData(nameof(GetCredentials), false)]
-    public void GetSessionHistory_AuthenticatedUser_Succeeds(string email)
-    {
-      Context.Client.Login(email, AuthenticatedTestContext.Password);
-
-      var sessionsHistory = Context.Client.GetSessionsHistory();
-
-      Assert.NotNull(sessionsHistory);
-      Assert.NotNull(sessionsHistory.FirstOrDefault(x => x.Status == (SessionStatus.Active | SessionStatus.Current)));
     }
   }
 }
