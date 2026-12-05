@@ -2,6 +2,8 @@
 {
   using System.IO;
   using System;
+  using System.Threading;
+  using System.Threading.Tasks;
 
   internal class ProgressionStream : Stream
   {
@@ -21,6 +23,14 @@
     public override int Read(byte[] array, int offset, int count)
     {
       var bytesRead = _baseStream.Read(array, offset, count);
+      ReportProgress(bytesRead);
+
+      return bytesRead;
+    }
+
+    public override async Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+    {
+      var bytesRead = await _baseStream.ReadAsync(buffer, offset, count, cancellationToken).ConfigureAwait(false);
       ReportProgress(bytesRead);
 
       return bytesRead;

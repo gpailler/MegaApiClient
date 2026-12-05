@@ -2,6 +2,7 @@
 {
   using System;
   using System.IO;
+  using System.Threading.Tasks;
   using Xunit;
 
   public class MegaAesCtrStreamTests : IDisposable
@@ -48,6 +49,32 @@
       int read;
       // Act
       while ((read = _decryptedStream.Read(subBuffer, 0, subBuffer.Length)) > 0)
+      {
+        Array.Copy(subBuffer, 0, decryptedData, pos, read);
+        pos += read;
+      }
+
+      // Assert
+      Assert.Equal(_originalData, decryptedData);
+    }
+
+    [Theory]
+    [InlineData(16)]
+    [InlineData(32)]
+    [InlineData(123)]
+    [InlineData(150)]
+    [InlineData(20)]
+    [InlineData(6133)]
+    public async Task ReadAsync_DifferentBufferSize_Succeeds(int bufferSize)
+    {
+      // Arrange
+      var decryptedData = new byte[_decryptedStream.Length];
+      var subBuffer = new byte[bufferSize];
+      var pos = 0;
+
+      int read;
+      // Act
+      while ((read = await _decryptedStream.ReadAsync(subBuffer, 0, subBuffer.Length, Xunit.TestContext.Current.CancellationToken)) > 0)
       {
         Array.Copy(subBuffer, 0, decryptedData, pos, read);
         pos += read;
