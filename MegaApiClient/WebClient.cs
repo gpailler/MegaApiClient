@@ -1,5 +1,4 @@
-﻿#if !NET40
-namespace CG.Web.MegaApiClient
+﻿namespace CG.Web.MegaApiClient
 {
   using System;
   using System.IO;
@@ -7,9 +6,7 @@ namespace CG.Web.MegaApiClient
   using System.Reflection;
   using System.Text;
   using System.Threading;
-#if NET471 || NETSTANDARD
   using System.Security.Authentication;
-#endif
   using System.Net.Http;
   using System.Net.Http.Headers;
 
@@ -23,17 +20,6 @@ namespace CG.Web.MegaApiClient
 
     public WebClient(int responseTimeout = DefaultResponseTimeout, ProductInfoHeaderValue userAgent = null)
     {
-#if NET47
-      if (!ServicePointManager.SecurityProtocol.HasFlag(SecurityProtocolType.Tls12) && !ServicePointManager.SecurityProtocol.HasFlag(SecurityProtocolType.SystemDefault))
-      {
-        throw new NotSupportedException("mega.nz API requires support for TLS v1.2 or higher. Check https://gpailler.github.io/MegaApiClient/#compatibility for additional information");
-      }
-#elif NET45 || NET46
-      if (!ServicePointManager.SecurityProtocol.HasFlag(SecurityProtocolType.Tls12))
-      {
-        throw new NotSupportedException("mega.nz API requires support for TLS v1.2 or higher. Check https://gpailler.github.io/MegaApiClient/#compatibility for additional information");
-      }
-#endif
 
       if (responseTimeout == DefaultResponseTimeout && userAgent == null)
       {
@@ -145,11 +131,22 @@ namespace CG.Web.MegaApiClient
 
     private static HttpClient CreateHttpClient(int timeout, ProductInfoHeaderValue userAgent)
     {
-#if NET471 || NETSTANDARD
-      var httpClient = new HttpClient(new HttpClientHandler { SslProtocols = SslProtocols.Tls12, AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate }, true);
+      var httpClientHandler = new HttpClientHandler { AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate };
+#if NET8_0_OR_GREATER
+      httpClientHandler.SslProtocols = SslProtocols.Tls12;
 #else
-      var httpClient = new HttpClient(new HttpClientHandler { AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate });
+      try
+      {
+        httpClientHandler.SslProtocols = SslProtocols.Tls12;
+      }
+      catch (PlatformNotSupportedException)
+      {
+        // .NET Framework 4.6.2 and 4.7 cannot configure the protocols of a single handler
+        ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+      }
 #endif
+
+      var httpClient = new HttpClient(httpClientHandler, true);
 
       httpClient.Timeout = TimeSpan.FromMilliseconds(timeout);
       httpClient.DefaultRequestHeaders.UserAgent.Add(userAgent);
@@ -164,4 +161,3 @@ namespace CG.Web.MegaApiClient
     }
   }
 }
-#endif
