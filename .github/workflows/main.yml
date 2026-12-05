@@ -3,14 +3,16 @@ name: MegaApiClient CI
 on:
   push:
     branches:
-      - '**'
+      - main
     tags:
       - 'v*'
-  # Pull requests coming from forks are built with pull_request_target to give
-  # the tests access to the (disposable) Mega test account.
+  # Pull requests (including those coming from forks) are built with
+  # pull_request_target to give the tests access to the (disposable) Mega test
+  # account. The workflow of the main branch is always used.
   # Keep the token read-only and never expose another secret to a job that
   # builds or runs the code of a pull request.
   pull_request_target:
+  # Branches without pull request, or changing this workflow, are built on demand
   workflow_dispatch:
 
 permissions:
@@ -25,8 +27,6 @@ env:
 jobs:
   build:
     name: Build and Pack ⚙️📦
-    # Branches of this repository are already built by the push event
-    if: ${{ github.event_name != 'pull_request_target' || github.event.pull_request.head.repo.full_name != github.repository }}
     runs-on: windows-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -64,7 +64,6 @@ jobs:
 
   test:
     name: Test 🧪
-    if: ${{ github.event_name != 'pull_request_target' || github.event.pull_request.head.repo.full_name != github.repository }}
     timeout-minutes: 60
     runs-on: windows-latest
     # Tests share a single Mega account and cannot run concurrently
