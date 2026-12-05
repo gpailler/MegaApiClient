@@ -160,9 +160,10 @@ jobs:
 
   deploy-doc:
     name: Deploy documentation 🚀📚
-    needs: [ doc, deploy-release ]
-    # Deployed with a release, or on demand from the main branch (workflow_dispatch with the option checked)
-    if: ${{ !cancelled() && needs.doc.result == 'success' && (needs.deploy-release.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.deploy-documentation && github.ref == 'refs/heads/main')) }}
+    needs: [ build, test, doc, deploy-release ]
+    # Deployed with a release, or on demand from the main branch (workflow_dispatch with the option checked),
+    # and never when the build or the tests fail
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.test.result == 'success' && needs.doc.result == 'success' && (needs.deploy-release.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.deploy-documentation && github.ref == 'refs/heads/main')) }}
     runs-on: ubuntu-latest
     permissions:
       pages: write # GitHub Pages deployment
