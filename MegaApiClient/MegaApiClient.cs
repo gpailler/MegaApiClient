@@ -11,8 +11,8 @@
   using System.Threading.Tasks;
   using CG.Web.MegaApiClient.Cryptography;
   using Medo.Security.Cryptography;
-  using Newtonsoft.Json;
-  using Newtonsoft.Json.Linq;
+  using System.Text.Json;
+  using System.Text.Json.Serialization;
   using Serialization;
 
   public partial class MegaApiClient : IMegaApiClient
@@ -456,7 +456,7 @@
       var encryptedKey = Crypto.EncryptAes(key, _masterKey);
 
       var request = CreateNodeRequest.CreateFolderNodeRequest(parent, attributes.ToBase64(), encryptedKey.ToBase64(), key);
-      var response = Request<GetNodesResponse>(request, _masterKey);
+      var response = GetNodesResponse.Deserialize(Request(request), _masterKey);
       return response.Nodes[0];
     }
 
@@ -703,7 +703,7 @@
       // Retrieve attributes
       var getNodesRequest = new GetNodesRequest(shareId);
       var json = Request(getNodesRequest);
-      var getNodesResponse = JsonConvert.DeserializeObject<GetNodesResponse>(json, new GetNodesResponseConverter(key, folderLink: true));
+      var getNodesResponse = GetNodesResponse.Deserialize(json, key, folderLink: true);
 
       return getNodesResponse.Nodes.Select(x => new PublicNode(x, shareId)).OfType<INode>();
     }
@@ -882,7 +882,7 @@
           var encryptedKey = Crypto.EncryptKey(fileKey, _masterKey);
 
           var createNodeRequest = CreateNodeRequest.CreateFileNodeRequest(parent, cryptedAttributes.ToBase64(), encryptedKey.ToBase64(), fileKey, completionHandle);
-          var createNodeResponse = Request<GetNodesResponse>(createNodeRequest, _masterKey);
+          var createNodeResponse = GetNodesResponse.Deserialize(Request(createNodeRequest), _masterKey);
           return createNodeResponse.Nodes[0];
         }
       }
@@ -1090,28 +1090,29 @@
       return Request<string>(request);
     }
 
-    private TResponse Request<TResponse>(RequestBase request, byte[] key = null)
+    private TResponse Request<TResponse>(RequestBase request)
             where TResponse : class
     {
       if (_options.SynchronizeApiRequests)
       {
         lock (_apiRequestLocker)
         {
-          return RequestCore<TResponse>(request, key);
+          return RequestCore<TResponse>(request);
         }
       }
       else
       {
-        return RequestCore<TResponse>(request, key);
+        return RequestCore<TResponse>(request);
       }
     }
 
-    private TResponse RequestCore<TResponse>(RequestBase request, byte[] key)
+    private TResponse RequestCore<TResponse>(RequestBase request)
         where TResponse : class
     {
-      var dataRequest = JsonConvert.SerializeObject(new object[] { request });
+      // Mega expects an array of requests
+      var dataRequest = "[" + JsonSerializer.Serialize(request, request.GetType(), MegaJsonContext.Instance) + "]";
       var uri = GenerateUrl(request.QueryArguments);
-      object jsonData = null;
+      string data = null;
       var attempt = 0;
       var apiCode = ApiResultCode.Ok;
       string hashcash = null;
@@ -1120,16 +1121,10 @@
       {
         var dataResult = _webClient.PostRequestJson(uri, dataRequest, hashcash);
 
-        if (string.IsNullOrEmpty(dataResult)
-          || (jsonData = JsonConvert.DeserializeObject(dataResult)) == null
-          || jsonData is long
-          || jsonData is JArray array && array[0].Type == JTokenType.Integer)
+        data = ParseResponse(dataResult, out var responseCode, out var challenge);
+        if (responseCode != null)
         {
-          apiCode = jsonData == null
-            ? ApiResultCode.RequestFailedRetry
-            : jsonData is long
-              ? (ApiResultCode)Enum.ToObject(typeof(ApiResultCode), jsonData)
-              : (ApiResultCode)((JArray)jsonData)[0].Value<int>();
+          apiCode = responseCode.Value;
 
           if (apiCode != ApiResultCode.Ok)
           {
@@ -1144,9 +1139,7 @@
               throw new ApiException(apiCode);
             }
 
-            var challenge = ((JArray)jsonData)[1].Value<string>();
             hashcash = GenerateHashcashToken(challenge);
-            jsonData = null;
             attempt = 0;
             apiCode = ApiResultCode.Ok;
             continue;
@@ -1174,8 +1167,58 @@
         throw new ApiException(apiCode);
       }
 
-      var data = ((JArray)jsonData)[0].ToString();
-      return (typeof(TResponse) == typeof(string)) ? data as TResponse : JsonConvert.DeserializeObject<TResponse>(data, new GetNodesResponseConverter(key));
+      return (typeof(TResponse) == typeof(string))
+        ? data as TResponse
+        : (TResponse)JsonSerializer.Deserialize(data, typeof(TResponse), MegaJsonContext.Instance);
+    }
+
+    /// <summary>
+    /// Mega returns an error code (a number, or an array starting with a number)
+    /// or an array containing the response of the request
+    /// </summary>
+    /// <param name="dataResult">Data returned by Mega</param>
+    /// <param name="responseCode">The code returned by Mega, or null when a response is returned instead</param>
+    /// <param name="hashcashChallenge">The challenge to solve when the code is <see cref="ApiResultCode.HashcashRequired" /></param>
+    /// <returns>The serialized response of the request</returns>
+    private static string ParseResponse(string dataResult, out ApiResultCode? responseCode, out string hashcashChallenge)
+    {
+      responseCode = ApiResultCode.RequestFailedRetry;
+      hashcashChallenge = null;
+
+      if (string.IsNullOrEmpty(dataResult))
+      {
+        return null;
+      }
+
+      using (var document = JsonDocument.Parse(dataResult))
+      {
+        var root = document.RootElement;
+        switch (root.ValueKind)
+        {
+          case JsonValueKind.Null:
+            return null;
+
+          case JsonValueKind.Number:
+            responseCode = (ApiResultCode)root.GetInt32();
+            return root.GetRawText();
+
+          case JsonValueKind.Array when root[0].ValueKind == JsonValueKind.Number:
+            responseCode = (ApiResultCode)root[0].GetInt32();
+            if (responseCode == ApiResultCode.HashcashRequired)
+            {
+              hashcashChallenge = root[1].GetString();
+            }
+
+            return root[0].GetRawText();
+
+          default:
+            responseCode = null;
+            var response = root[0];
+
+            // A response made of a single string is returned without its quotes
+            return response.ValueKind == JsonValueKind.String ? response.GetString() : response.GetRawText();
+        }
+      }
     }
 
     private void Wait(TimeSpan retryDelay)
@@ -1406,6 +1449,7 @@
 
     public class AuthInfos
     {
+      [JsonConstructor]
       public AuthInfos(string email, string hash, byte[] passwordAesKey, string mfaKey = null)
       {
         Email = email;
@@ -1414,31 +1458,22 @@
         MFAKey = mfaKey;
       }
 
-      [JsonProperty]
-      public string Email { get; private set; }
+      public string Email { get; }
 
-      [JsonProperty]
-      public string Hash { get; private set; }
+      public string Hash { get; }
 
-      [JsonProperty]
-      public byte[] PasswordAesKey { get; private set; }
+      public byte[] PasswordAesKey { get; }
 
-      [JsonProperty]
-      public string MFAKey { get; private set; }
+      public string MFAKey { get; }
     }
 
     public class LogonSessionToken : IEquatable<LogonSessionToken>
     {
-      [JsonProperty]
       public string SessionId { get; }
 
-      [JsonProperty]
       public byte[] MasterKey { get; }
 
-      private LogonSessionToken()
-      {
-      }
-
+      [JsonConstructor]
       public LogonSessionToken(string sessionId, byte[] masterKey)
       {
         SessionId = sessionId;

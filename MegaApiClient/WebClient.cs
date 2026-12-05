@@ -111,7 +111,7 @@
              break;
            }
 
-          var json = $"[{(long)ApiResultCode.HashcashRequired}, '{hashcash}']"; 
+          var json = $"[{(long)ApiResultCode.HashcashRequired}, \"{hashcash}\"]"; 
           return new MemoryStream(Encoding.UTF8.GetBytes(json));
          }
 

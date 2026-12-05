@@ -1,7 +1,7 @@
 ﻿namespace CG.Web.MegaApiClient.Serialization
 {
   using System.Collections.Generic;
-  using Newtonsoft.Json;
+  using System.Text.Json.Serialization;
 
   internal abstract class RequestBase
   {
@@ -11,8 +11,9 @@
       QueryArguments = new Dictionary<string, string>();
     }
 
-    [JsonProperty("a")]
-    public string Action { get; private set; }
+    [JsonPropertyName("a")]
+    [JsonPropertyOrder(-1)]
+    public string Action { get; }
 
     [JsonIgnore]
     public Dictionary<string, string> QueryArguments { get; }

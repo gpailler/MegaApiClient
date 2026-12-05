@@ -1,6 +1,6 @@
 ﻿namespace CG.Web.MegaApiClient.Serialization
 {
-  using Newtonsoft.Json;
+  using System.Text.Json.Serialization;
 
   internal class MoveRequest : RequestBase
   {
@@ -11,10 +11,10 @@
       DestinationParentId = destinationParentNode.Id;
     }
 
-    [JsonProperty("n")]
-    public string Id { get; private set; }
+    [JsonPropertyName("n")]
+    public string Id { get; set; }
 
-    [JsonProperty("t")]
-    public string DestinationParentId { get; private set; }
+    [JsonPropertyName("t")]
+    public string DestinationParentId { get; set; }
   }
 }

@@ -2,11 +2,10 @@
 {
   using System;
   using System.IO;
-  using System.Runtime.Serialization;
   using DamienG.Security.Cryptography;
-  using Newtonsoft.Json;
+  using System.Text.Json.Serialization;
 
-  internal class Attributes
+  internal class Attributes : IJsonOnDeserialized
   {
     private const int CrcArrayLength = 4;
     private const int CrcSize = sizeof(uint) * CrcArrayLength;
@@ -15,7 +14,7 @@
     private const uint CryptoPPCRC32Polynomial = 0xEDB88320;
 
     [JsonConstructor]
-    private Attributes()
+    public Attributes()
     {
     }
 
@@ -50,10 +49,11 @@
       }
     }
 
-    [JsonProperty("n")]
+    [JsonPropertyName("n")]
     public string Name { get; set; }
 
-    [JsonProperty("c", DefaultValueHandling = DefaultValueHandling.Ignore)]
+    [JsonPropertyName("c")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string SerializedFingerprint { get; set; }
 
     [JsonIgnore]
@@ -62,8 +62,7 @@
       get; private set;
     }
 
-    [OnDeserialized]
-    public void OnDeserialized(StreamingContext context)
+    public void OnDeserialized()
     {
       if (SerializedFingerprint != null)
       {

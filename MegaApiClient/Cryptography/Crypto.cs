@@ -5,7 +5,7 @@
 
   using CG.Web.MegaApiClient.Serialization;
 
-  using Newtonsoft.Json;
+  using System.Text.Json;
 
   internal class Crypto
   {
@@ -118,7 +118,7 @@
 
     public static byte[] EncryptAttributes(Attributes attributes, byte[] nodeKey)
     {
-      var data = "MEGA" + JsonConvert.SerializeObject(attributes, Formatting.None);
+      var data = "MEGA" + AttributesJson.Serialize(attributes);
       var dataBytes = data.ToBytes();
       dataBytes = dataBytes.CopySubArray(dataBytes.Length + 16 - (dataBytes.Length % 16));
 
@@ -139,7 +139,7 @@
           json = json.Substring(0, nullTerminationIndex);
         }
 
-        return JsonConvert.DeserializeObject<Attributes>(json);
+        return AttributesJson.Deserialize(json);
       }
       catch (Exception ex)
       {

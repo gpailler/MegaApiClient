@@ -2,8 +2,7 @@
 {
   using System.Collections.Generic;
   using System.Linq;
-  using System.Runtime.Serialization;
-  using Newtonsoft.Json;
+  using System.Text.Json.Serialization;
 
   internal class AccountInformationRequest : RequestBase
   {
@@ -12,34 +11,29 @@
     {
     }
 
-    [JsonProperty("strg")]
+    [JsonPropertyName("strg")]
     public int Storage => 1;
 
-    [JsonProperty("xfer")]
+    [JsonPropertyName("xfer")]
     public int Transfer => 0;
 
-    [JsonProperty("pro")]
+    [JsonPropertyName("pro")]
     public int AccountType => 0;
   }
 
   internal class AccountInformationResponse : IAccountInformation
   {
-    [JsonProperty("mstrg")]
-    public long TotalQuota { get; private set; }
+    [JsonPropertyName("mstrg")]
+    public long TotalQuota { get; set; }
 
-    [JsonProperty("cstrg")]
-    public long UsedQuota { get; private set; }
+    [JsonPropertyName("cstrg")]
+    public long UsedQuota { get; set; }
 
-    [JsonProperty("cstrgn")]
-    private Dictionary<string, long[]> MetricsSerialized { get; set; }
+    [JsonPropertyName("cstrgn")]
+    public Dictionary<string, long[]> MetricsSerialized { get; set; }
 
-    public IEnumerable<IStorageMetrics> Metrics { get; private set; }
-
-    [OnDeserialized]
-    public void OnDeserialized(StreamingContext context)
-    {
-      Metrics = MetricsSerialized.Select(x => (IStorageMetrics)new StorageMetrics(x.Key, x.Value));
-    }
+    [JsonIgnore]
+    public IEnumerable<IStorageMetrics> Metrics => MetricsSerialized.Select(x => (IStorageMetrics)new StorageMetrics(x.Key, x.Value));
 
     private class StorageMetrics : IStorageMetrics
     {

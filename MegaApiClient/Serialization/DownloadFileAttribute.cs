@@ -1,6 +1,6 @@
 ﻿namespace CG.Web.MegaApiClient.Serialization
 {
-  using Newtonsoft.Json;
+  using System.Text.Json.Serialization;
 
   internal class DownloadFileAttributeRequest : RequestBase
   {
@@ -10,19 +10,19 @@
       Id = fileAttributeHandle;
     }
 
-    [JsonProperty("ssl")]
+    [JsonPropertyName("ssl")]
     public int Ssl => 2;
 
-    [JsonProperty("r")]
+    [JsonPropertyName("r")]
     public int R => 1;
 
-    [JsonProperty("fah")]
-    public string Id { get; private set; }
+    [JsonPropertyName("fah")]
+    public string Id { get; set; }
   }
 
   internal class DownloadFileAttributeResponse
   {
-    [JsonProperty("p")]
-    public string Url { get; private set; }
+    [JsonPropertyName("p")]
+    public string Url { get; set; }
   }
 }

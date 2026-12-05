@@ -5,8 +5,8 @@ namespace CG.Web.MegaApiClient.Serialization
   using System.Collections.ObjectModel;
   using System.Linq;
   using System.Net;
-  using Newtonsoft.Json;
-  using Newtonsoft.Json.Linq;
+  using System.Text.Json;
+  using System.Text.Json.Serialization;
 
   internal class SessionHistoryRequest : RequestBase
   {
@@ -15,62 +15,54 @@ namespace CG.Web.MegaApiClient.Serialization
     {
     }
 
-    [JsonProperty("x")]
+    [JsonPropertyName("x")]
     public int LoadSessionIds => 1;
   }
 
   [JsonConverter(typeof(SessionHistoryConverter))]
   internal class SessionHistoryResponse : Collection<ISession>
   {
-    internal class SessionHistoryConverter : JsonConverter
+    internal class SessionHistoryConverter : JsonConverter<SessionHistoryResponse>
     {
-      public override bool CanConvert(Type objectType)
+      public override SessionHistoryResponse Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
       {
-        return typeof(Session) == objectType;
-      }
-
-      public override object ReadJson(JsonReader reader, Type objectType, object existingValue, JsonSerializer serializer)
-      {
-        if (reader.TokenType == JsonToken.Null)
-        {
-          return null;
-        }
-
         var response = new SessionHistoryResponse();
 
-        var jArray = JArray.Load(reader);
-        foreach (var sessionArray in jArray.OfType<JArray>())
+        using (var document = JsonDocument.ParseValue(ref reader))
         {
-          response.Add(new Session(sessionArray));
+          foreach (var sessionArray in document.RootElement.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.Array))
+          {
+            response.Add(new Session(sessionArray));
+          }
         }
 
         return response;
       }
 
-      public override void WriteJson(JsonWriter writer, object value, JsonSerializer serializer)
+      public override void Write(Utf8JsonWriter writer, SessionHistoryResponse value, JsonSerializerOptions options)
       {
         throw new NotSupportedException();
       }
 
       private class Session : ISession
       {
-        public Session(JArray jArray)
+        public Session(JsonElement array)
         {
           try
           {
-            LoginTime = jArray.Value<long>(0).ToDateTime();
-            LastSeenTime = jArray.Value<long>(1).ToDateTime();
-            Client = jArray.Value<string>(2);
-            IpAddress = IPAddress.Parse(jArray.Value<string>(3));
-            Country = jArray.Value<string>(4);
-            SessionId = jArray.Value<string>(6);
-            var isActive = jArray.Value<long>(7) == 1;
-            if (jArray.Value<long>(5) == 1)
+            LoginTime = array[0].GetInt64().ToDateTime();
+            LastSeenTime = array[1].GetInt64().ToDateTime();
+            Client = array[2].GetString();
+            IpAddress = IPAddress.Parse(array[3].GetString());
+            Country = array[4].GetString();
+            SessionId = array[6].GetString();
+
+            if (array[5].GetInt64() == 1)
             {
               Status |= SessionStatus.Current;
             }
 
-            if (jArray.Value<long>(7) == 1)
+            if (array[7].GetInt64() == 1)
             {
               Status |= SessionStatus.Active;
             }

@@ -5,7 +5,6 @@ using System.Linq;
 using CG.Web.MegaApiClient.Serialization;
 using CG.Web.MegaApiClient.Tests.Context;
 using Moq;
-using Newtonsoft.Json;
 using Xunit;
 
 namespace CG.Web.MegaApiClient.Tests
@@ -411,7 +410,7 @@ namespace CG.Web.MegaApiClient.Tests
         ]
       }";
 
-      var nodes = JsonConvert.DeserializeObject<GetNodesResponse>(data, new GetNodesResponseConverter(new byte[16])).Nodes;
+      var nodes = GetNodesResponse.Deserialize(data.Replace('\'', '"'), new byte[16]).Nodes;
 
       Assert.Equal(2, nodes.Length);
       Assert.NotNull(nodes[0].Name);

@@ -3,7 +3,7 @@
   using System.Collections.Generic;
   using System.Linq;
   using CG.Web.MegaApiClient.Cryptography;
-  using Newtonsoft.Json;
+  using System.Text.Json.Serialization;
 
   internal class ShareNodeRequest : RequestBase
   {
@@ -18,7 +18,7 @@
       : base("s2")
     {
       Id = node.Id;
-      Options = new object[] { new { r = 0, u = "EXP" } };
+      Options = new[] { new ShareOption() };
 
       // Both fields are still required when the share key is stored in the ^!keys attribute
       SharedKey = (masterKey == null ? new byte[16] : Crypto.EncryptKey(shareKey, masterKey)).ToBase64();
@@ -61,19 +61,31 @@
       }
     }
 
-    [JsonProperty("n")]
-    public string Id { get; private set; }
+    [JsonPropertyName("n")]
+    public string Id { get; set; }
 
-    [JsonProperty("ha")]
-    public string HandleAuth { get; private set; }
+    [JsonPropertyName("ha")]
+    public string HandleAuth { get; set; }
 
-    [JsonProperty("s")]
-    public object[] Options { get; private set; }
+    [JsonPropertyName("s")]
+    public ShareOption[] Options { get; set; }
 
-    [JsonProperty("cr")]
-    public ShareData Share { get; private set; }
+    [JsonPropertyName("cr")]
+    public ShareData Share { get; set; }
 
-    [JsonProperty("ok")]
-    public string SharedKey { get; private set; }
+    [JsonPropertyName("ok")]
+    public string SharedKey { get; set; }
+
+    /// <summary>
+    /// Export share (link) with a read-only access
+    /// </summary>
+    internal class ShareOption
+    {
+      [JsonPropertyName("r")]
+      public int AccessLevel => 0;
+
+      [JsonPropertyName("u")]
+      public string User => "EXP";
+    }
   }
 }

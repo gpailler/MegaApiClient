@@ -6,7 +6,7 @@ using System.Security.Cryptography;
 using System.Text;
 using CG.Web.MegaApiClient.Tests.Context;
 using Moq;
-using Newtonsoft.Json;
+using System.Text.Json;
 using Xunit;
 
 namespace CG.Web.MegaApiClient.Tests
@@ -140,8 +140,8 @@ namespace CG.Web.MegaApiClient.Tests
     public void Login_DeserializedAuthInfos_Succeeds()
     {
       var authInfos = Context.Client.GenerateAuthInfos(AuthenticatedTestContext.Inputs.UsernameAccount, AuthenticatedTestContext.Password);
-      var serializedAuthInfos = JsonConvert.SerializeObject(authInfos, Formatting.None).Replace('\"', '\'');
-      var deserializedAuthInfos = JsonConvert.DeserializeObject<MegaApiClient.AuthInfos>(serializedAuthInfos);
+      var serializedAuthInfos = JsonSerializer.Serialize(authInfos);
+      var deserializedAuthInfos = JsonSerializer.Deserialize<MegaApiClient.AuthInfos>(serializedAuthInfos);
 
       Context.Client.Login(deserializedAuthInfos);
       Assert.True(Context.Client.IsLoggedIn);
@@ -159,7 +159,7 @@ namespace CG.Web.MegaApiClient.Tests
     public void GenerateAuthInfos_ValidCredentials_Succeeds(string email, string password, string mfa, string expectedResult)
     {
       var authInfos = Context.Client.GenerateAuthInfos(email, password, mfa);
-      var result = JsonConvert.SerializeObject(authInfos, Formatting.None).Replace('\"', '\'');
+      var result = JsonSerializer.Serialize(authInfos).Replace('\"', '\'');
 
       Assert.Equal(expectedResult, result);
     }

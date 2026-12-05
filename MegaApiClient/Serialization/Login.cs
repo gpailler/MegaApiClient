@@ -1,6 +1,6 @@
 ﻿namespace CG.Web.MegaApiClient.Serialization
 {
-  using Newtonsoft.Json;
+  using System.Text.Json.Serialization;
 
   internal class LoginRequest : RequestBase
   {
@@ -19,28 +19,28 @@
       MFAKey = mfaKey;
     }
 
-    [JsonProperty("user")]
-    public string UserHandle { get; private set; }
+    [JsonPropertyName("user")]
+    public string UserHandle { get; set; }
 
-    [JsonProperty("uh")]
-    public string PasswordHash { get; private set; }
+    [JsonPropertyName("uh")]
+    public string PasswordHash { get; set; }
 
-    [JsonProperty("mfa")]
-    public string MFAKey { get; private set; }
+    [JsonPropertyName("mfa")]
+    public string MFAKey { get; set; }
   }
 
   internal class LoginResponse
   {
-    [JsonProperty("csid")]
-    public string SessionId { get; private set; }
+    [JsonPropertyName("csid")]
+    public string SessionId { get; set; }
 
-    [JsonProperty("tsid")]
-    public string TemporarySessionId { get; private set; }
+    [JsonPropertyName("tsid")]
+    public string TemporarySessionId { get; set; }
 
-    [JsonProperty("privk")]
-    public string PrivateKey { get; private set; }
+    [JsonPropertyName("privk")]
+    public string PrivateKey { get; set; }
 
-    [JsonProperty("k")]
-    public string MasterKey { get; private set; }
+    [JsonPropertyName("k")]
+    public string MasterKey { get; set; }
   }
 }

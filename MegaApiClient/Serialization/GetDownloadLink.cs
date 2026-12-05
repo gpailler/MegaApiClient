@@ -1,6 +1,6 @@
 ﻿namespace CG.Web.MegaApiClient.Serialization
 {
-  using Newtonsoft.Json;
+  using System.Text.Json.Serialization;
 
   internal class GetDownloadLinkRequest : RequestBase
   {
@@ -10,7 +10,7 @@
       Id = node.Id;
     }
 
-    [JsonProperty("n")]
-    public string Id { get; private set; }
+    [JsonPropertyName("n")]
+    public string Id { get; set; }
   }
 }

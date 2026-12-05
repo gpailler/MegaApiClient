@@ -4,9 +4,7 @@ using Xunit;
 
 namespace CG.Web.MegaApiClient.Tests.Context
 {
-  using System.Dynamic;
   using System.IO;
-  using Newtonsoft.Json;
 
   [CollectionDefinition(nameof(AuthenticatedTestContext))]
   public class AuthenticatedLoginTestsCollection : ICollectionFixture<AuthenticatedTestContext>, ICollectionFixture<AuthenticatedAsyncTestContext> { }
@@ -17,7 +15,7 @@ namespace CG.Web.MegaApiClient.Tests.Context
 
     static AuthenticatedTestContext()
     {
-      Inputs = JsonConvert.DeserializeObject<ExpandoObject>(InputsJson);
+      Inputs = JsonInputs.Parse(InputsJson);
     }
 
     private const string MegaApiClientPasswordEnvironment = "MEGAAPICLIENT_PASSWORD";

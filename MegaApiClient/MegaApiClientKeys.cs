@@ -6,7 +6,6 @@ namespace CG.Web.MegaApiClient
   using System.Security.Cryptography;
   using CG.Web.MegaApiClient.Cryptography;
   using CG.Web.MegaApiClient.Serialization;
-  using Newtonsoft.Json;
 
   public partial class MegaApiClient
   {
@@ -53,7 +52,7 @@ namespace CG.Web.MegaApiClient
       var shareKeys = _keysAttribute?.ShareKeys
         .Select(x => new SharedKey(x.NodeId, Crypto.EncryptKey(x.Key, _masterKey).ToBase64()));
 
-      return JsonConvert.DeserializeObject<GetNodesResponse>(json, new GetNodesResponseConverter(_masterKey, shareKeys));
+      return GetNodesResponse.Deserialize(json, _masterKey, shareKeys);
     }
 
     private static HashSet<string> GetUnknownShareKeys(GetNodesResponse response)

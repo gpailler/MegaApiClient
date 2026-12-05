@@ -33,7 +33,7 @@
       var webClientMock = new Mock<IWebClient>();
       webClientMock
         .Setup(x => x.PostRequestJson(It.IsAny<Uri>(), It.IsAny<string>(), It.IsAny<string>()))
-        .Returns($"[{(int)ApiResultCode.HashcashRequired}, '{challenge}']");
+        .Returns($"[{(int)ApiResultCode.HashcashRequired}, \"{challenge}\"]");
 
       var client = new MegaApiClient(new Options(computeApiRequestRetryWaitDelay: NoDelay), webClientMock.Object);
 

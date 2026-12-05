@@ -4,10 +4,8 @@
   using System.Collections.Generic;
   using System.Diagnostics;
   using System.Linq;
-  using System.Runtime.Serialization;
   using System.Text.RegularExpressions;
   using Cryptography;
-  using Newtonsoft.Json;
   using Serialization;
 
   [DebuggerDisplay("Node - Type: {Type} - Name: {Name} - Id: {Id}")]
@@ -19,17 +17,32 @@
     private readonly List<SharedKey> _sharedKeys;
     private readonly string _masterKeyHandle;
 
+    /// <param name="data">Node returned by Mega</param>
     /// <param name="masterKey">Key used to decrypt the key of the node</param>
     /// <param name="sharedKeys">Known share keys</param>
     /// <param name="masterKeyHandle">
     /// Handle of the key of the node encrypted with the master key, when the master key is
     /// the key of a folder link (or null)
     /// </param>
-    public Node(byte[] masterKey, ref List<SharedKey> sharedKeys, string masterKeyHandle = null)
+    public Node(NodeData data, byte[] masterKey, List<SharedKey> sharedKeys, string masterKeyHandle = null)
     {
       _masterKey = masterKey;
       _sharedKeys = sharedKeys;
       _masterKeyHandle = masterKeyHandle;
+
+      Id = data.Id;
+      ParentId = data.ParentId;
+      Owner = data.Owner;
+      Type = data.Type;
+      Size = data.Size;
+      SharingId = data.SharingId;
+      SharingKey = data.SharingKey;
+      SerializedCreationDate = data.CreationDate;
+      SerializedAttributes = data.Attributes;
+      SerializedKey = data.Key;
+      SerializedFileAttributes = data.FileAttributes;
+
+      Initialize();
     }
 
     internal Node(string id, DownloadUrlResponse downloadResponse, byte[] key, byte[] iv, byte[] metaMac)
@@ -46,81 +59,58 @@
 
     #region Public properties
 
-    [JsonIgnore]
     public string Name => Attributes?.Name;
 
-    [JsonProperty("s")]
     public long Size { get; private set; }
 
-    [JsonProperty("t")]
     public NodeType Type { get; private set; }
 
-    [JsonProperty("h")]
     public string Id { get; private set; }
 
-    [JsonIgnore]
     public DateTime? ModificationDate => Attributes?.ModificationDate;
 
-    [JsonIgnore]
     public string Fingerprint => Attributes?.SerializedFingerprint;
 
-    [JsonIgnore]
     public Attributes Attributes { get; private set; }
 
-    [JsonProperty("p")]
     public string ParentId { get; private set; }
 
-    [JsonIgnore]
     public DateTime? CreationDate { get; private set; }
 
-    [JsonProperty("u")]
     public string Owner { get; private set; }
 
-    [JsonIgnore]
     public IFileAttribute[] FileAttributes { get; private set; }
 
-    [JsonProperty("su")]
     internal string SharingId { get; private set; }
 
-    [JsonProperty("sk")]
     internal string SharingKey { get; private set; }
 
-    [JsonIgnore]
     internal bool EmptyKey { get; private set; }
 
     #endregion
 
     #region INodeCrypto
 
-    [JsonIgnore]
     public byte[] Key { get; private set; }
 
-    [JsonIgnore]
     public byte[] SharedKey { get; private set; }
 
-    [JsonIgnore]
     public byte[] Iv { get; private set; }
 
-    [JsonIgnore]
     public byte[] MetaMac { get; private set; }
 
-    [JsonIgnore]
     public byte[] FullKey { get; private set; }
 
     #endregion
 
-    #region Deserialization
+    #region Data returned by Mega
 
-    [JsonProperty("ts")]
     private long SerializedCreationDate { get; set; }
 
-    [JsonProperty("a")]
     private string SerializedAttributes { get; set; }
 
-    [JsonProperty("k")]
     internal string SerializedKey { get; private set; }
 
-    [JsonProperty("fa")]
     private string SerializedFileAttributes { get; set; }
 
     /// <summary>
@@ -141,8 +131,7 @@
       return serializedKey.Substring(0, Math.Max(0, serializedKey.IndexOf(":", StringComparison.Ordinal)));
     }
 
-    [OnDeserialized]
-    public void OnDeserialized(StreamingContext ctx)
+    private void Initialize()
     {
       // Add key from incoming sharing.
       if (SharingKey != null && _sharedKeys.Any(x => x.Id == Id) == false)
