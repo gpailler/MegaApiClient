@@ -1,6 +1,7 @@
 ﻿namespace CG.Web.MegaApiClient.Cryptography
 {
   using System;
+  using System.Numerics;
   using System.Security.Cryptography;
 
   using CG.Web.MegaApiClient.Serialization;
@@ -15,11 +16,14 @@
 
     static Crypto()
     {
-      s_aesCbc = Aes.Create(); // More per-call overhead but supported everywhere.
-      s_isKnownReusable = false;
-
+      s_aesCbc = Aes.Create();
       s_aesCbc.Padding = PaddingMode.None;
       s_aesCbc.Mode = CipherMode.CBC;
+
+      using (var transform = s_aesCbc.CreateEncryptor(new byte[16], s_defaultIv))
+      {
+        s_isKnownReusable = transform.CanReuseTransform;
+      }
     }
 
     #region Key
@@ -149,6 +153,34 @@
 
     #endregion
 
+    #region Key derivation
+
+    /// <summary>
+    /// HKDF-SHA256 key derivation (RFC 5869)
+    /// </summary>
+    public static byte[] DeriveKey(byte[] inputKeyMaterial, byte[] salt, byte[] info, int length)
+    {
+#if NET8_0_OR_GREATER
+      return HKDF.DeriveKey(HashAlgorithmName.SHA256, inputKeyMaterial, length, salt, info);
+#else
+      return ManagedHkdf.DeriveKey(inputKeyMaterial, salt, info, length);
+#endif
+    }
+
+    public static byte[] DeriveKeyFromPassword(byte[] password, byte[] salt, int iterations, int length)
+    {
+#if NET8_0_OR_GREATER
+      return Rfc2898DeriveBytes.Pbkdf2(password, salt, iterations, HashAlgorithmName.SHA512, length);
+#else
+      using (var hmac = new HMACSHA512())
+      {
+        return new Medo.Security.Cryptography.Pbkdf2(hmac, password, salt, iterations).GetBytes(length);
+      }
+#endif
+    }
+
+    #endregion
+
     #region Rsa
 
     public static BigInteger[] GetRsaPrivateKeyComponents(byte[] encodedRsaPrivateKey, byte[] masterKey)
@@ -175,7 +207,13 @@
 
     public static byte[] RsaDecrypt(BigInteger data, BigInteger p, BigInteger q, BigInteger d)
     {
-      return data.modPow(d, p * q).getBytes();
+      // System.Numerics.BigInteger is little-endian and may add a zero byte for the sign
+      var result = BigInteger.ModPow(data, d, p * q).ToByteArray();
+      var length = result.Length > 1 && result[result.Length - 1] == 0 ? result.Length - 1 : result.Length;
+      Array.Resize(ref result, length);
+      Array.Reverse(result);
+
+      return result;
     }
 
     #endregion

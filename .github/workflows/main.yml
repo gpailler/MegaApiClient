@@ -81,7 +81,7 @@ jobs:
           dotnet-version: 10.0.x
 
       - name: Tests
-        run: dotnet test --project ./MegaApiClient.Tests/ --configuration ${{ env.CONFIGURATION }} --output Detailed --no-progress --results-directory ./TestResults/ --report-xunit-markdown --report-xunit-markdown-filename tests.md --coverlet --coverlet-output-format cobertura --coverlet-include "[MegaApiClient]*" --coverlet-exclude "[MegaApiClient]BigInteger"
+        run: dotnet test --project ./MegaApiClient.Tests/ --configuration ${{ env.CONFIGURATION }} --output Detailed --no-progress --results-directory ./TestResults/ --report-xunit-markdown --report-xunit-markdown-filename tests.md --coverlet --coverlet-output-format cobertura --coverlet-include "[MegaApiClient]*"
         env:
           MEGAAPICLIENT_PASSWORD: ${{ secrets.MEGAAPICLIENT_PASSWORD }}
 

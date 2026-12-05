@@ -10,7 +10,6 @@
   using System.Threading;
   using System.Threading.Tasks;
   using CG.Web.MegaApiClient.Cryptography;
-  using Medo.Security.Cryptography;
   using System.Text.Json;
   using System.Text.Json.Serialization;
   using Serialization;
@@ -102,12 +101,7 @@
         var passwordBytes = password.ToBytesPassword();
         const int Iterations = 100000;
 
-        var derivedKeyBytes = new byte[32];
-        using (var hmac = new HMACSHA512())
-        {
-          var pbkdf2 = new Pbkdf2(hmac, passwordBytes, saltBytes, Iterations);
-          derivedKeyBytes = pbkdf2.GetBytes(derivedKeyBytes.Length);
-        }
+        var derivedKeyBytes = Crypto.DeriveKeyFromPassword(passwordBytes, saltBytes, Iterations, 32);
 
         // Derived key contains master key (0-16) and password hash (16-32)
         if (!string.IsNullOrEmpty(mfaKey))

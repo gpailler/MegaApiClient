@@ -35,6 +35,11 @@
     <NoWarn>1591</NoWarn>
   </PropertyGroup>
 
+  <!-- .NET 8 provides HKDF and PBKDF2 -->
+  <ItemGroup Condition="'$(TargetFramework)' != 'netstandard2.0'">
+    <Compile Remove="Cryptography/NetStandard/**" />
+  </ItemGroup>
+
   <!-- System.Text.Json is part of .NET 8 -->
   <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
     <PackageReference Include="System.Text.Json" Version="10.0.15" />

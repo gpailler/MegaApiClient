@@ -21,6 +21,11 @@
     <ProjectReference Include="..\MegaApiClient\MegaApiClient.csproj" />
   </ItemGroup>
 
+  <!-- The cryptography used by the .NET Standard 2.0 target is not part of the tested assembly -->
+  <ItemGroup>
+    <Compile Include="../MegaApiClient/Cryptography/NetStandard/*.cs" LinkBase="Cryptography" />
+  </ItemGroup>
+
   <ItemGroup>
     <None Update="Data\*">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>

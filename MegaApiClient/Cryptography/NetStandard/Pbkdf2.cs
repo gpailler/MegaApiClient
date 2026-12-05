@@ -20,7 +20,7 @@ namespace Medo.Security.Cryptography
   /// </code>
   /// </example>
   [System.Diagnostics.CodeAnalysis.SuppressMessage("Microsoft.Naming", "CA1704:IdentifiersShouldBeSpelledCorrectly", MessageId = "Pbkdf", Justification = "Spelling is correct.")]
-  public class Pbkdf2
+  internal class Pbkdf2
   {
 
     /// <summary>

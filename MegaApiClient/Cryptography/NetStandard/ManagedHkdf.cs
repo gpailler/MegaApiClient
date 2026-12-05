@@ -5,9 +5,9 @@ namespace CG.Web.MegaApiClient.Cryptography
 
   /// <summary>
   /// HKDF-SHA256 key derivation (RFC 5869).
-  /// HKDF is not available in the oldest frameworks supported by the library.
+  /// HKDF is not available in .NET Standard 2.0.
   /// </summary>
-  internal static class Hkdf
+  internal static class ManagedHkdf
   {
     private const int HashLength = 32;
 
