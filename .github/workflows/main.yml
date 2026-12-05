@@ -70,12 +70,13 @@ jobs:
     # Tests share a single Mega account and cannot run concurrently
     concurrency:
       group: mega-test-account
-      cancel-in-progress: false
+      queue: max # Pending jobs wait for their turn instead of being cancelled
     steps:
       - name: Check out repository code
         uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0 # Full history is required by MinVer (the version is sent to Mega in the user agent)
           persist-credentials: false
 
       - name: Install .NET SDK
