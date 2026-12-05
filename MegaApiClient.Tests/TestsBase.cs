@@ -3,10 +3,10 @@ using System.Collections.Generic;
 using System.Linq;
 using CG.Web.MegaApiClient.Tests.Context;
 using Xunit;
-using Xunit.Abstractions;
 
 namespace CG.Web.MegaApiClient.Tests
 {
+  using ITestContext = Context.ITestContext;
   public abstract class TestsBase : IDisposable
   {
     protected readonly ITestContext Context;

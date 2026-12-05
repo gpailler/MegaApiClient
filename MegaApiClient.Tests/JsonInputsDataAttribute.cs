@@ -4,9 +4,12 @@
   using System.Collections.Generic;
   using System.Linq;
   using System.Reflection;
+  using System.Threading.Tasks;
   using Context;
   using Newtonsoft.Json.Linq;
+  using Xunit;
   using Xunit.Sdk;
+  using Xunit.v3;
 
   public class JsonInputsDataAttribute : DataAttribute
   {
@@ -36,11 +39,16 @@
       _jsonPropertyNames = jsonPropertyNames;
     }
 
-    public override IEnumerable<object[]> GetData(MethodInfo testMethod)
+    public override ValueTask<IReadOnlyCollection<ITheoryDataRow>> GetData(MethodInfo testMethod, DisposalTracker disposalTracker)
     {
       var data = _constantArguments.Concat(_jsonPropertyNames.Select(x => x == null ? null : x == string.Empty ? string.Empty : GetValue(x)));
 
-      yield return data.ToArray();
+      return new ValueTask<IReadOnlyCollection<ITheoryDataRow>>(new[] { ConvertDataRow(data.ToArray()) });
+    }
+
+    public override bool SupportsDiscoveryEnumeration()
+    {
+      return true;
     }
 
     private static object GetValue(string jsonPropertyName)

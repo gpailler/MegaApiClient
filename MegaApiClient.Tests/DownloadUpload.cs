@@ -6,11 +6,11 @@ using System.Reflection;
 using CG.Web.MegaApiClient.Tests.Context;
 using Moq;
 using Xunit;
-using Xunit.Abstractions;
 
 namespace CG.Web.MegaApiClient.Tests
 {
-  using xRetry;
+  using ITestContext = Context.ITestContext;
+  using xRetry.v3;
 
   public abstract class DownloadUpload : TestsBase
   {

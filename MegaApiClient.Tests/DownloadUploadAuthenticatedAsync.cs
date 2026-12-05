@@ -3,11 +3,10 @@ using System.IO;
 using System.Threading.Tasks;
 using CG.Web.MegaApiClient.Tests.Context;
 using Xunit;
-using Xunit.Abstractions;
 
 namespace CG.Web.MegaApiClient.Tests
 {
-  using xRetry;
+  using xRetry.v3;
 
   [Collection(nameof(AuthenticatedTestContext))]
   public class DownloadUploadAuthenticatedAsync : DownloadUploadAuthenticated
@@ -149,6 +148,6 @@ namespace CG.Web.MegaApiClient.Tests
       Assert.True(result6);
     }
 
-    private static int Timeout => (int)(TestContext.WebTimeout * 0.9);
+    private static int Timeout => (int)(AuthenticatedAsyncTestContext.WebTimeout * 0.9);
   }
 }

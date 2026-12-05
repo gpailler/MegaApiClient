@@ -1,5 +1,5 @@
 ﻿using System.Collections.Generic;
-using Xunit.Abstractions;
+using Xunit;
 
 namespace CG.Web.MegaApiClient.Tests.Context
 {
