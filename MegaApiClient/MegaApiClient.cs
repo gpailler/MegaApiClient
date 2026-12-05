@@ -1117,6 +1117,7 @@
       var attempt = 0;
       var apiCode = ApiResultCode.Ok;
       string hashcash = null;
+      var hashcashAttempts = 0;
       while (_options.ComputeApiRequestRetryWaitDelay(++attempt, out var retryDelay))
       {
         var dataResult = _webClient.PostRequestJson(uri, dataRequest, hashcash);
@@ -1137,8 +1138,14 @@
             ApiRequestFailed?.Invoke(this, new ApiRequestFailedEventArgs(uri, attempt, retryDelay, apiCode, dataResult));
           }
 
-          if(apiCode == ApiResultCode.HashcashRequired)
+          if (apiCode == ApiResultCode.HashcashRequired)
           {
+            if (++hashcashAttempts > MaxHashcashAttempts)
+            {
+              // Mega keeps rejecting the tokens
+              throw new ApiException(apiCode);
+            }
+
             var challenge = ((JArray)jsonData)[1].Value<string>();
             hashcash = GenerateHashcashToken(challenge);
             jsonData = null;
@@ -1323,6 +1330,8 @@
         yield return (int)(nextChunkPosition - currentChunkPosition);
       }
     }
+
+    private const int MaxHashcashAttempts = 3;
 
     private static string GenerateHashcashToken(string challenge)
     {
