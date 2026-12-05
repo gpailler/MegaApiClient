@@ -97,22 +97,6 @@ jobs:
           path: ./docs/_site/
           if-no-files-found: error
 
-  deploy:
-    name: Deploy 🚀
-    needs: [ build, doc ]
-    runs-on: windows-latest
-    steps:
-      - name: Download NuGet packages
-        uses: actions/download-artifact@v4
-        with:
-          name: NuGet packages
-          path: ./artifacts/
-
-      - name: Publish on MyGet
-        run: |
-          cd ./artifacts/
-          dotnet nuget push *.nupkg --source https://www.myget.org/F/megaapiclient/api/v3/index.json --api-key ${{ secrets.MYGET_SECRET }}
-
   deploy-release:
     name: Deploy release 🚀🌐
     needs: [ build, doc ]
