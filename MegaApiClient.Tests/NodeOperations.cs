@@ -228,7 +228,7 @@ namespace CG.Web.MegaApiClient.Tests
       var movedNode = Context.Client.Move(node, destinationParentNode);
 
       // Assert
-      Assert.Empty(Context.Client.GetNodes(parentNode).Where(x => x.Equals(node)));
+      Assert.DoesNotContain(Context.Client.GetNodes(parentNode), x => x.Equals(node));
       Assert.Single(Context.Client.GetNodes(destinationParentNode), x => x.Equals(movedNode));
     }
 

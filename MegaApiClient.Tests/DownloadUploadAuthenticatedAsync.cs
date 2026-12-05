@@ -30,7 +30,7 @@ namespace CG.Web.MegaApiClient.Tests
     [InlineData(1024L * 64L, 8)]
     [InlineData(100000L, 4)]
     [InlineData(200000L, 2)]
-    public void DownloadFileAsync_FromNode_Succeeds(long? reportProgressChunkSize, long expectedResult)
+    public async Task DownloadFileAsync_FromNode_Succeeds(long? reportProgressChunkSize, long expectedResult)
     {
       // Arrange
       Context.Options.ReportProgressChunkSize = reportProgressChunkSize.GetValueOrDefault(Context.Options.ReportProgressChunkSize);
@@ -42,18 +42,16 @@ namespace CG.Web.MegaApiClient.Tests
       var outputFile = GetTempFileName();
 
       // Act
-      Task task = Context.Client.DownloadFileAsync(node, outputFile, progress);
-      var result = task.Wait(Timeout);
+      await Context.Client.DownloadFileAsync(node, outputFile, progress).WaitAsync(TimeSpan.FromMilliseconds(Timeout), Xunit.TestContext.Current.CancellationToken);
 
       // Assert
-      Assert.True(result);
       AreFileEquivalent(GetAbsoluteFilePath("Data/SampleFile.jpg"), outputFile);
 
       Assert.Equal(expectedResult, eventTester.Calls);
     }
 
     [Fact]
-    public void DownloadFileAsync_FromLink_Succeeds()
+    public async Task DownloadFileAsync_FromLink_Succeeds()
     {
       // Arrange
       const string ExpectedResultFile = "Data/SampleFile.jpg";
@@ -64,18 +62,16 @@ namespace CG.Web.MegaApiClient.Tests
       var outputFile = GetTempFileName();
 
       // Act
-      var task = Context.Client.DownloadFileAsync(new Uri(AuthenticatedTestContext.Inputs.FileLink), outputFile, progress);
-      var result = task.Wait(Timeout);
+      await Context.Client.DownloadFileAsync(new Uri(AuthenticatedTestContext.Inputs.FileLink), outputFile, progress).WaitAsync(TimeSpan.FromMilliseconds(Timeout), Xunit.TestContext.Current.CancellationToken);
 
       // Assert
-      Assert.True(result);
       Assert.Equal(8, eventTester.Calls);
       AreFileEquivalent(GetAbsoluteFilePath(ExpectedResultFile), outputFile);
     }
 
     [Theory]
     [InlineData(123456, 2)]
-    public void UploadStreamAsync_DownloadLink_Succeeds(int dataSize, int expectedProgressionCalls)
+    public async Task UploadStreamAsync_DownloadLink_Succeeds(int dataSize, int expectedProgressionCalls)
     {
       //Arrange
       var data = new byte[dataSize];
@@ -99,15 +95,13 @@ namespace CG.Web.MegaApiClient.Tests
       });
 
       // Act
-      var task = Context.Client.UploadAsync(stream, "test", parent, progress);
-      var result = task.Wait(Timeout);
+      var uploadedNode = await Context.Client.UploadAsync(stream, "test", parent, progress).WaitAsync(TimeSpan.FromMilliseconds(Timeout), Xunit.TestContext.Current.CancellationToken);
 
       // Assert
-      Assert.True(result);
-      Assert.NotNull(task.Result);
+      Assert.NotNull(uploadedNode);
       Assert.Equal(expectedProgressionCalls, eventTester.Calls);
 
-      var uri = Context.Client.GetDownloadLink(task.Result);
+      var uri = Context.Client.GetDownloadLink(uploadedNode);
       stream.Position = 0;
       AreStreamsEquivalent(Context.Client.Download(uri), stream);
     }

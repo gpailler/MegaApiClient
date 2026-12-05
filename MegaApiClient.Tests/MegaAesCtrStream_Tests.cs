@@ -16,7 +16,7 @@
 
       var encryptedData = new byte[_originalData.Length];
       using var encryptedStream = new MegaAesCtrStreamCrypter(new MemoryStream(_originalData));
-      encryptedStream.Read(encryptedData, 0, encryptedData.Length);
+      encryptedStream.ReadExactly(encryptedData, 0, encryptedData.Length);
 
       _decryptedStream = new MegaAesCtrStreamDecrypter(
         new MemoryStream(encryptedData),

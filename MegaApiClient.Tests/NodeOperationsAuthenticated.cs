@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Linq;
+using System.Threading.Tasks;
 using CG.Web.MegaApiClient.Tests.Context;
 using Xunit;
 
@@ -52,14 +53,14 @@ namespace CG.Web.MegaApiClient.Tests
     [JsonInputsData(new object[] { NodeType.Root }, new string[] { "SharedFile.Size", "SharedFileUpSideDown.Size", "SampleZipFile.Size" })]
     [InlineData(NodeType.Inbox, 0, 0, 0)]
     [InlineData(NodeType.Trash, 0, 0, 0)]
-    public void GetFoldersize_FromNodeType_Succeeds(NodeType nodeType, long sharedFileSize, long sharedFileUpSideDownSize, long sampleZipFile)
+    public async Task GetFoldersize_FromNodeType_Succeeds(NodeType nodeType, long sharedFileSize, long sharedFileUpSideDownSize, long sampleZipFile)
     {
       var node = GetNode(nodeType);
       var expectedSize = sharedFileSize + sharedFileUpSideDownSize + sampleZipFile;
       Assert.Equal(expectedSize, node.GetFolderSize(Context.Client));
-      Assert.Equal(expectedSize, node.GetFolderSizeAsync(Context.Client).Result);
+      Assert.Equal(expectedSize, await node.GetFolderSizeAsync(Context.Client));
       Assert.Equal(expectedSize, node.GetFolderSize(Context.Client.GetNodes()));
-      Assert.Equal(expectedSize, node.GetFolderSizeAsync(Context.Client.GetNodes()).Result);
+      Assert.Equal(expectedSize, await node.GetFolderSizeAsync(Context.Client.GetNodes()));
     }
 
     [Fact]
@@ -77,14 +78,14 @@ namespace CG.Web.MegaApiClient.Tests
     [Theory]
     [JsonInputsData("SharedFolder.Id", "SharedFile.Size", "SharedFileUpSideDown.Size")]
     [JsonInputsData("SharedSubFolder.Id", null, "SharedFileUpSideDown.Size")]
-    public void GetFoldersize_FromDirectory_Succeeds(string nodeId, long size1, long size2)
+    public async Task GetFoldersize_FromDirectory_Succeeds(string nodeId, long size1, long size2)
     {
       var node = GetNode(nodeId);
       var expectedSize = size1 + size2;
       Assert.Equal(expectedSize, node.GetFolderSize(Context.Client));
-      Assert.Equal(expectedSize, node.GetFolderSizeAsync(Context.Client).Result);
+      Assert.Equal(expectedSize, await node.GetFolderSizeAsync(Context.Client));
       Assert.Equal(expectedSize, node.GetFolderSize(Context.Client.GetNodes()));
-      Assert.Equal(expectedSize, node.GetFolderSizeAsync(Context.Client.GetNodes()).Result);
+      Assert.Equal(expectedSize, await node.GetFolderSizeAsync(Context.Client.GetNodes()));
     }
 
     [Fact]
