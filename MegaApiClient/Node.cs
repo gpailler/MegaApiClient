@@ -17,11 +17,19 @@
 
     private byte[] _masterKey;
     private readonly List<SharedKey> _sharedKeys;
+    private readonly string _masterKeyHandle;
 
-    public Node(byte[] masterKey, ref List<SharedKey> sharedKeys)
+    /// <param name="masterKey">Key used to decrypt the key of the node</param>
+    /// <param name="sharedKeys">Known share keys</param>
+    /// <param name="masterKeyHandle">
+    /// Handle of the key of the node encrypted with the master key, when the master key is
+    /// the key of a folder link (or null)
+    /// </param>
+    public Node(byte[] masterKey, ref List<SharedKey> sharedKeys, string masterKeyHandle = null)
     {
       _masterKey = masterKey;
       _sharedKeys = sharedKeys;
+      _masterKeyHandle = masterKeyHandle;
     }
 
     internal Node(string id, DownloadUrlResponse downloadResponse, byte[] key, byte[] iv, byte[] metaMac)
@@ -160,6 +168,14 @@
         var serializedKey = sharedSerializedKey != null && GetKeyHandle(serializedKeys[0]).Length == IdLength
           ? sharedSerializedKey
           : serializedKeys[0];
+
+        if (_masterKeyHandle != null)
+        {
+          // Mega returns a key for every share containing the node:
+          // only the one of the folder link can be decrypted with the key of the link
+          sharedSerializedKey = null;
+          serializedKey = serializedKeys.FirstOrDefault(x => GetKeyHandle(x) == _masterKeyHandle) ?? serializedKeys[0];
+        }
 
         var splitPosition = serializedKey.IndexOf(":", StringComparison.Ordinal);
         var encryptedKey = serializedKey.Substring(splitPosition + 1).FromBase64();

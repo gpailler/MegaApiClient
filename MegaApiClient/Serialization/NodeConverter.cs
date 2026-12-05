@@ -9,11 +9,13 @@
   {
     private readonly byte[] _masterKey;
     private List<SharedKey> _sharedKeys;
+    private readonly string _masterKeyHandle;
 
-    public NodeConverter(byte[] masterKey, ref List<SharedKey> sharedKeys)
+    public NodeConverter(byte[] masterKey, ref List<SharedKey> sharedKeys, string masterKeyHandle = null)
     {
       _masterKey = masterKey;
       _sharedKeys = sharedKeys;
+      _masterKeyHandle = masterKeyHandle;
     }
 
     public override bool CanConvert(Type objectType)
@@ -30,7 +32,7 @@
 
       var jObject = JObject.Load(reader);
 
-      var target = new Node(_masterKey, ref _sharedKeys);
+      var target = new Node(_masterKey, ref _sharedKeys, _masterKeyHandle);
 
       var jObjectReader = jObject.CreateReader();
       jObjectReader.Culture = reader.Culture;

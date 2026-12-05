@@ -704,7 +704,8 @@
 
       // Retrieve attributes
       var getNodesRequest = new GetNodesRequest(shareId);
-      var getNodesResponse = Request<GetNodesResponse>(getNodesRequest, key);
+      var json = Request(getNodesRequest);
+      var getNodesResponse = JsonConvert.DeserializeObject<GetNodesResponse>(json, new GetNodesResponseConverter(key, folderLink: true));
 
       return getNodesResponse.Nodes.Select(x => new PublicNode(x, shareId)).OfType<INode>();
     }
