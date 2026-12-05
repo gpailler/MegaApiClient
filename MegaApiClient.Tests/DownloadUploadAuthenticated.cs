@@ -68,7 +68,7 @@ namespace CG.Web.MegaApiClient.Tests
 
     [Theory]
     [JsonInputsData("SharedFile.Id", "FileLink")]
-    [JsonInputsData("SharedFolder.Id", "FolderLink", Skip = "Folder links cannot be created (share keys are stored in the ^!keys attribute), see #230")]
+    [JsonInputsData("SharedFolder.Id", "FolderLink")]
     public void GetDownloadLink_ExistingLinks_Succeeds(string id, string expectedLink)
     {
       var node = GetNode(id);
@@ -77,11 +77,11 @@ namespace CG.Web.MegaApiClient.Tests
       Assert.Equal(expectedLink, link.AbsoluteUri);
     }
 
-    [Fact(Skip = "Folder links cannot be created (share keys are stored in the ^!keys attribute), see #230")]
+    [Fact]
     public void GetDownloadLink_FolderNewLink_Succeeds()
     {
       // Create folders structure with subdirectories and file to ensure
-      // SharedKey is distributed on all children
+      // all children can be decrypted with the link
       var rootNode = GetNode(NodeType.Root);
       var folderNode = CreateFolderNode(rootNode, "Test");
       var subFolderNode = CreateFolderNode(folderNode, "AA");
@@ -89,17 +89,17 @@ namespace CG.Web.MegaApiClient.Tests
       var subSubFolderNode = CreateFolderNode(subFolderNode, "subAA");
       var subSubFileNode = Context.Client.UploadFile(GetAbsoluteFilePath("Data/SampleFile.jpg"), subSubFolderNode);
 
-      Context.Client.GetDownloadLink(folderNode);
+      var link = Context.Client.GetDownloadLink(folderNode);
 
-      var nodes = Context.Client.GetNodes().ToArray();
+      Assert.NotNull(((INodeCrypto)GetNode(folderNode.Id)).SharedKey);
+      var linkNodes = Context.Client.GetNodesFromLink(link).ToArray();
       foreach (var node in new[] { folderNode, subFolderNode, subFolderNode2, subSubFolderNode, subSubFileNode })
       {
-        var updatedNode = nodes.First(x => x.Id == node.Id);
-        Assert.NotNull(((INodeCrypto)updatedNode).SharedKey);
+        Assert.Contains(linkNodes, x => x.Id == node.Id && x.Name == node.Name);
       }
     }
 
-    [Theory(Skip = "SSL Handshake failed on CI")]
+    [Theory]
     [InlineData(FileAttributeType.Thumbnail, "Data/SampleFile_thumbnail.jpg")]
     [InlineData(FileAttributeType.Preview, "Data/SampleFile_preview.jpg")]
     public void DownloadFileAttribute_ToStream_Succeeds(FileAttributeType fileAttributeType, string expectedFileContent)

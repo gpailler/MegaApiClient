@@ -304,6 +304,7 @@
       // Reset values retrieved by Login methods
       _masterKey = null;
       _sessionId = null;
+      ResetKeysAttribute();
     }
 
     /// <summary>
@@ -360,8 +361,7 @@
     {
       EnsureLoggedIn();
 
-      var request = new GetNodesRequest();
-      var response = Request<GetNodesResponse>(request, _masterKey);
+      var response = GetNodesWithShareKeys();
 
       var nodes = response.Nodes;
       if (_trashNode == null)
@@ -485,12 +485,11 @@
 
       EnsureLoggedIn();
 
+      byte[] shareKey = null;
       if (node.Type == NodeType.Directory)
       {
         // Request an export share on the node or we will receive an AccessDenied
-        Request(new ShareNodeRequest(node, _masterKey, GetNodes()));
-
-        node = GetNodes().First(x => x.Equals(node));
+        shareKey = ShareNode(node) ?? throw new InvalidOperationException("The share key of the node is not available");
       }
 
       if (!(node is INodeCrypto nodeCrypto))
@@ -505,7 +504,7 @@
           "/{0}/{1}#{2}",
           node.Type == NodeType.Directory ? "folder" : "file",
           response,
-          node.Type == NodeType.Directory ? nodeCrypto.SharedKey.ToBase64() : nodeCrypto.FullKey.ToBase64()));
+          (shareKey ?? nodeCrypto.FullKey).ToBase64()));
     }
 
     /// <summary>
@@ -705,7 +704,8 @@
 
       // Retrieve attributes
       var getNodesRequest = new GetNodesRequest(shareId);
-      var getNodesResponse = Request<GetNodesResponse>(getNodesRequest, key);
+      var json = Request(getNodesRequest);
+      var getNodesResponse = JsonConvert.DeserializeObject<GetNodesResponse>(json, new GetNodesResponseConverter(key, folderLink: true));
 
       return getNodesResponse.Nodes.Select(x => new PublicNode(x, shareId)).OfType<INode>();
     }
