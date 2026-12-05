@@ -1159,6 +1159,8 @@
           }
         }
 
+        // The request succeeded (the code of a previous failed attempt must be discarded)
+        apiCode = ApiResultCode.Ok;
         break;
       }
 
