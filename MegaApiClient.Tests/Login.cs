@@ -68,7 +68,7 @@ namespace CG.Web.MegaApiClient.Tests
 
     [Theory]
     [InlineData("username", "password", ApiResultCode.BadArguments)]
-    [InlineData("username@example.com", "password", ApiResultCode.RequestIncomplete)]
+    [InlineData("username@example.com", "password", ApiResultCode.ResourceNotExists)]
     public void Login_InvalidCredentials_Throws(string email, string password, ApiResultCode expectedErrorCode)
     {
       var exception = Assert.Throws<ApiException>(() => Context.Client.Login(email, password));
