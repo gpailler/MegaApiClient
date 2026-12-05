@@ -1,8 +1,8 @@
 ﻿using System;
 using System.Linq;
+using System.Threading.Tasks;
 using CG.Web.MegaApiClient.Tests.Context;
 using Xunit;
-using Xunit.Abstractions;
 
 namespace CG.Web.MegaApiClient.Tests
 {
@@ -22,11 +22,11 @@ namespace CG.Web.MegaApiClient.Tests
     [JsonInputsData(new object[] { NodeType.File, "SharedFile.jpg" }, new string[] { "SharedFile.Id", "SharedFolder.Id", "SharedFile.Size", "SharedFile.CreationDate", "SharedFile.ModificationDate", "SharedFile.Fingerprint" })]
     [JsonInputsData(new object[] { NodeType.Directory, "SharedSubFolder" }, new string[] { "SharedSubFolder.Id", "SharedFolder.Id", null, "SharedSubFolder.CreationDate", null, null })]
     [JsonInputsData(new object[] { NodeType.File, "SharedFileUpSideDown.jpg" }, new string[] { "SharedFileUpSideDown.Id", "SharedSubFolder.Id", "SharedFileUpSideDown.Size", "SharedFileUpSideDown.CreationDate", "SharedFileUpSideDown.ModificationDate", "SharedFileUpSideDown.Fingerprint" })]
-    [JsonInputsData(new object[] { NodeType.Directory, "SharedRemoteFolder" }, new string[] { "SharedRemoteFolder.Id", "SharedRemoteFolder.ParentId", null, "SharedRemoteFolder.CreationDate", null, null })]
-    [JsonInputsData(new object[] { NodeType.File, "SharedRemoteFile.jpg" }, new string[] { "SharedRemoteFile.Id", "SharedRemoteFolder.Id", "SharedRemoteFile.Size", "SharedRemoteFile.CreationDate", "SharedRemoteFile.ModificationDate", "SharedRemoteFile.Fingerprint" })]
-    [JsonInputsData(new object[] { NodeType.Directory, "SharedRemoteSubFolder" }, new string[] { "SharedRemoteSubFolder.Id", "SharedRemoteFolder.Id", null, "SharedRemoteSubFolder.CreationDate", null, null })]
-    [JsonInputsData(new object[] { NodeType.File, "SharedRemoteSubFile.jpg" }, new string[] { "SharedRemoteSubFile.Id", "SharedRemoteSubFolder.Id", "SharedRemoteSubFile.Size", "SharedRemoteSubFile.CreationDate", "SharedRemoteSubFile.ModificationDate", "SharedRemoteSubFile.Fingerprint" })]
-    [JsonInputsData(new object[] { NodeType.Directory, "SharedRemoteSubSubFolder" }, new string[] { "SharedRemoteSubSubFolder.Id", "SharedRemoteSubFolder.Id", null, "SharedRemoteSubSubFolder.CreationDate", null, null })]
+    [JsonInputsData(new object[] { NodeType.Directory, "SharedRemoteFolder" }, new string[] { "SharedRemoteFolder.Id", "SharedRemoteFolder.ParentId", null, "SharedRemoteFolder.CreationDate", null, null }, Skip = "Nodes of incoming shares cannot be decrypted (share keys are stored in the ^!keys attribute), see #240")]
+    [JsonInputsData(new object[] { NodeType.File, "SharedRemoteFile.jpg" }, new string[] { "SharedRemoteFile.Id", "SharedRemoteFolder.Id", "SharedRemoteFile.Size", "SharedRemoteFile.CreationDate", "SharedRemoteFile.ModificationDate", "SharedRemoteFile.Fingerprint" }, Skip = "Nodes of incoming shares cannot be decrypted (share keys are stored in the ^!keys attribute), see #240")]
+    [JsonInputsData(new object[] { NodeType.Directory, "SharedRemoteSubFolder" }, new string[] { "SharedRemoteSubFolder.Id", "SharedRemoteFolder.Id", null, "SharedRemoteSubFolder.CreationDate", null, null }, Skip = "Nodes of incoming shares cannot be decrypted (share keys are stored in the ^!keys attribute), see #240")]
+    [JsonInputsData(new object[] { NodeType.File, "SharedRemoteSubFile.jpg" }, new string[] { "SharedRemoteSubFile.Id", "SharedRemoteSubFolder.Id", "SharedRemoteSubFile.Size", "SharedRemoteSubFile.CreationDate", "SharedRemoteSubFile.ModificationDate", "SharedRemoteSubFile.Fingerprint" }, Skip = "Nodes of incoming shares cannot be decrypted (share keys are stored in the ^!keys attribute), see #240")]
+    [JsonInputsData(new object[] { NodeType.Directory, "SharedRemoteSubSubFolder" }, new string[] { "SharedRemoteSubSubFolder.Id", "SharedRemoteSubFolder.Id", null, "SharedRemoteSubSubFolder.CreationDate", null, null }, Skip = "Nodes of incoming shares cannot be decrypted (share keys are stored in the ^!keys attribute), see #240")]
     public void Validate_PermanentNodes_Succeeds(
         NodeType expectedNodeType,
         string expectedName,
@@ -53,14 +53,14 @@ namespace CG.Web.MegaApiClient.Tests
     [JsonInputsData(new object[] { NodeType.Root }, new string[] { "SharedFile.Size", "SharedFileUpSideDown.Size", "SampleZipFile.Size" })]
     [InlineData(NodeType.Inbox, 0, 0, 0)]
     [InlineData(NodeType.Trash, 0, 0, 0)]
-    public void GetFoldersize_FromNodeType_Succeeds(NodeType nodeType, long sharedFileSize, long sharedFileUpSideDownSize, long sampleZipFile)
+    public async Task GetFoldersize_FromNodeType_Succeeds(NodeType nodeType, long sharedFileSize, long sharedFileUpSideDownSize, long sampleZipFile)
     {
       var node = GetNode(nodeType);
       var expectedSize = sharedFileSize + sharedFileUpSideDownSize + sampleZipFile;
       Assert.Equal(expectedSize, node.GetFolderSize(Context.Client));
-      Assert.Equal(expectedSize, node.GetFolderSizeAsync(Context.Client).Result);
+      Assert.Equal(expectedSize, await node.GetFolderSizeAsync(Context.Client));
       Assert.Equal(expectedSize, node.GetFolderSize(Context.Client.GetNodes()));
-      Assert.Equal(expectedSize, node.GetFolderSizeAsync(Context.Client.GetNodes()).Result);
+      Assert.Equal(expectedSize, await node.GetFolderSizeAsync(Context.Client.GetNodes()));
     }
 
     [Fact]
@@ -78,14 +78,14 @@ namespace CG.Web.MegaApiClient.Tests
     [Theory]
     [JsonInputsData("SharedFolder.Id", "SharedFile.Size", "SharedFileUpSideDown.Size")]
     [JsonInputsData("SharedSubFolder.Id", null, "SharedFileUpSideDown.Size")]
-    public void GetFoldersize_FromDirectory_Succeeds(string nodeId, long size1, long size2)
+    public async Task GetFoldersize_FromDirectory_Succeeds(string nodeId, long size1, long size2)
     {
       var node = GetNode(nodeId);
       var expectedSize = size1 + size2;
       Assert.Equal(expectedSize, node.GetFolderSize(Context.Client));
-      Assert.Equal(expectedSize, node.GetFolderSizeAsync(Context.Client).Result);
+      Assert.Equal(expectedSize, await node.GetFolderSizeAsync(Context.Client));
       Assert.Equal(expectedSize, node.GetFolderSize(Context.Client.GetNodes()));
-      Assert.Equal(expectedSize, node.GetFolderSizeAsync(Context.Client.GetNodes()).Result);
+      Assert.Equal(expectedSize, await node.GetFolderSizeAsync(Context.Client.GetNodes()));
     }
 
     [Fact]

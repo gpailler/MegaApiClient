@@ -7,10 +7,10 @@ using CG.Web.MegaApiClient.Tests.Context;
 using Moq;
 using Newtonsoft.Json;
 using Xunit;
-using Xunit.Abstractions;
 
 namespace CG.Web.MegaApiClient.Tests
 {
+  using ITestContext = Context.ITestContext;
   public abstract class NodeOperations : TestsBase
   {
     private const string DefaultNodeName = "NodeName";
@@ -228,7 +228,7 @@ namespace CG.Web.MegaApiClient.Tests
       var movedNode = Context.Client.Move(node, destinationParentNode);
 
       // Assert
-      Assert.Empty(Context.Client.GetNodes(parentNode).Where(x => x.Equals(node)));
+      Assert.DoesNotContain(Context.Client.GetNodes(parentNode), x => x.Equals(node));
       Assert.Single(Context.Client.GetNodes(destinationParentNode), x => x.Equals(movedNode));
     }
 

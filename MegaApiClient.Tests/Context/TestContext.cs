@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
-using Xunit.Abstractions;
+using Xunit;
 
 namespace CG.Web.MegaApiClient.Tests.Context
 {

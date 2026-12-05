@@ -3,10 +3,10 @@ using System.Collections.Generic;
 using System.Linq;
 using CG.Web.MegaApiClient.Tests.Context;
 using Xunit;
-using Xunit.Abstractions;
 
 namespace CG.Web.MegaApiClient.Tests
 {
+  using ITestContext = Context.ITestContext;
   public abstract class TestsBase : IDisposable
   {
     protected readonly ITestContext Context;
@@ -52,7 +52,14 @@ namespace CG.Web.MegaApiClient.Tests
     {
       IEnumerable<INode> nodes = Context.Client.GetNodes().ToArray();
 
-      var nodesToRemove = nodes.Where(x => IsProtectedNode(protectedNodes ?? Context.ProtectedNodes, x) == false);
+      var nodesToRemove = nodes.Where(x => IsProtectedNode(protectedNodes ?? Context.ProtectedNodes, x) == false).ToArray();
+      if (nodesToRemove.Length == 0)
+      {
+        // Storage is already clean, no need to retrieve the nodes again
+        Assert.Equal((protectedNodes ?? Context.ProtectedNodes).Count(), nodes.Count());
+        return;
+      }
+
       foreach (var node in nodesToRemove)
       {
         try

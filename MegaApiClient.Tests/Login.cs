@@ -8,7 +8,6 @@ using CG.Web.MegaApiClient.Tests.Context;
 using Moq;
 using Newtonsoft.Json;
 using Xunit;
-using Xunit.Abstractions;
 
 namespace CG.Web.MegaApiClient.Tests
 {
@@ -69,7 +68,7 @@ namespace CG.Web.MegaApiClient.Tests
 
     [Theory]
     [InlineData("username", "password", ApiResultCode.BadArguments)]
-    [InlineData("username@example.com", "password", ApiResultCode.RequestIncomplete)]
+    [InlineData("username@example.com", "password", ApiResultCode.ResourceNotExists)]
     public void Login_InvalidCredentials_Throws(string email, string password, ApiResultCode expectedErrorCode)
     {
       var exception = Assert.Throws<ApiException>(() => Context.Client.Login(email, password));
@@ -77,9 +76,9 @@ namespace CG.Web.MegaApiClient.Tests
     }
 
     [Theory, MemberData(nameof(AllValidCredentials))]
-    public void Login_ValidCredentials_Succeeds(string email, string password)
+    public void Login_ValidCredentials_Succeeds(string email)
     {
-      Assert.NotNull(Context.Client.Login(email, password));
+      Assert.NotNull(Context.Client.Login(email, AuthenticatedTestContext.Password));
       Assert.True(Context.Client.IsLoggedIn);
     }
 
@@ -88,8 +87,9 @@ namespace CG.Web.MegaApiClient.Tests
       Assert.NotEmpty(AuthenticatedTestContext.Inputs.UsernameAccount);
       Assert.NotEmpty(AuthenticatedTestContext.Password);
 
-      var credentials = new object[] { AuthenticatedTestContext.Inputs.UsernameAccount, AuthenticatedTestContext.Password, AuthenticatedTestContext.Inputs.MasterKeyHash };
-      yield return includeMasterKeyHash ? credentials : credentials.Take(2).ToArray();
+      // The password is not part of the data to keep it out of the name of the tests
+      var credentials = new object[] { AuthenticatedTestContext.Inputs.UsernameAccount, AuthenticatedTestContext.Inputs.MasterKeyHash };
+      yield return includeMasterKeyHash ? credentials : credentials.Take(1).ToArray();
     }
 
     public static IEnumerable<object[]> AllValidCredentials => GetCredentials(false);
@@ -97,11 +97,11 @@ namespace CG.Web.MegaApiClient.Tests
     public static IEnumerable<object[]> AllValidCredentialsWithHash => GetCredentials(true);
 
     [Theory, MemberData(nameof(AllValidCredentials))]
-    public void LoginTwice_ValidCredentials_Throws(string email, string password)
+    public void LoginTwice_ValidCredentials_Throws(string email)
     {
-      Context.Client.Login(email, password);
+      Context.Client.Login(email, AuthenticatedTestContext.Password);
 
-      var exception = Assert.Throws<NotSupportedException>(() => Context.Client.Login(email, password));
+      var exception = Assert.Throws<NotSupportedException>(() => Context.Client.Login(email, AuthenticatedTestContext.Password));
       Assert.Equal("Already logged in", exception.Message);
     }
 
@@ -122,9 +122,9 @@ namespace CG.Web.MegaApiClient.Tests
     }
 
     [Theory, MemberData(nameof(AllValidCredentials))]
-    public void LogoutAfterLogin_Succeeds(string email, string password)
+    public void LogoutAfterLogin_Succeeds(string email)
     {
-      Context.Client.Login(email, password);
+      Context.Client.Login(email, AuthenticatedTestContext.Password);
       Assert.True(Context.Client.IsLoggedIn);
 
       Context.Client.Logout();
@@ -132,9 +132,9 @@ namespace CG.Web.MegaApiClient.Tests
     }
 
     [Theory, MemberData(nameof(AllValidCredentials))]
-    public void LogoutTwiceAfterLogin_Throws(string email, string password)
+    public void LogoutTwiceAfterLogin_Throws(string email)
     {
-      Context.Client.Login(email, password);
+      Context.Client.Login(email, AuthenticatedTestContext.Password);
       Context.Client.Logout();
 
       var exception = Assert.Throws<NotSupportedException>(() => Context.Client.Logout());
@@ -149,9 +149,9 @@ namespace CG.Web.MegaApiClient.Tests
     }
 
     [Theory, MemberData(nameof(AllValidCredentialsWithHash))]
-    public void GetRecoveryKeyAfterLogin_Succeeds(string email, string password, string expectedRecoveryKeyHash)
+    public void GetRecoveryKeyAfterLogin_Succeeds(string email, string expectedRecoveryKeyHash)
     {
-      Context.Client.Login(email, password);
+      Context.Client.Login(email, AuthenticatedTestContext.Password);
       Assert.True(Context.Client.IsLoggedIn);
 
       var recoveryKey = Context.Client.GetRecoveryKey();
@@ -182,9 +182,9 @@ namespace CG.Web.MegaApiClient.Tests
     }
 
     [Theory, MemberData(nameof(AllValidCredentials))]
-    public void Login_DeserializedAuthInfos_Succeeds(string email, string password)
+    public void Login_DeserializedAuthInfos_Succeeds(string email)
     {
-      var authInfos = Context.Client.GenerateAuthInfos(email, password);
+      var authInfos = Context.Client.GenerateAuthInfos(email, AuthenticatedTestContext.Password);
       var serializedAuthInfos = JsonConvert.SerializeObject(authInfos, Formatting.None).Replace('\"', '\'');
       var deserializedAuthInfos = JsonConvert.DeserializeObject<MegaApiClient.AuthInfos>(serializedAuthInfos);
 
@@ -249,9 +249,9 @@ namespace CG.Web.MegaApiClient.Tests
     }
 
     [Theory, MemberData(nameof(GetCredentials), false)]
-    public void GetSessionHistory_AuthenticatedUser_Succeeds(string email, string password)
+    public void GetSessionHistory_AuthenticatedUser_Succeeds(string email)
     {
-      Context.Client.Login(email, password);
+      Context.Client.Login(email, AuthenticatedTestContext.Password);
 
       var sessionsHistory = Context.Client.GetSessionsHistory();
 

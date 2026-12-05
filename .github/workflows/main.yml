@@ -3,47 +3,60 @@ name: MegaApiClient CI
 on:
   push:
     branches:
-      - master
+      - '**'
     tags:
       - 'v*'
-  pull_request:
+  # Pull requests coming from forks are built with pull_request_target to give
+  # the tests access to the (disposable) Mega test account.
+  # Keep the token read-only and never expose another secret to a job that
+  # builds or runs the code of a pull request.
+  pull_request_target:
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 env:
   CONFIGURATION: Release
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  TESTINGPLATFORM_TELEMETRY_OPTOUT: 1
 
 jobs:
   build:
     name: Build and Pack ⚙️📦
+    # Branches of this repository are already built by the push event
+    if: ${{ github.event_name != 'pull_request_target' || github.event.pull_request.head.repo.full_name != github.repository }}
     runs-on: windows-latest
     outputs:
-      semVer: ${{ steps.gitversion.outputs.semVer }}
+      version: ${{ steps.version.outputs.version }}
     steps:
       - name: Check out repository code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
-          fetch-depth: 0 # Full history is required by GitVersion
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0 # Full history is required by MinVer
+          persist-credentials: false
 
-      - name: Install GitVersion
-        uses: gittools/actions/gitversion/setup@v0.9.14
+      - name: Install .NET SDK
+        uses: actions/setup-dotnet@v6
         with:
-          versionSpec: '5.x'
-
-      - name: Run GitVersion
-        id: gitversion
-        uses: gittools/actions/gitversion/execute@v0.9.14
-        with:
-          updateAssemblyInfo: true
-          updateAssemblyInfoFilename: './GlobalAssemblyInfo.cs'
+          dotnet-version: 10.0.x
 
       - name: Build
         run: dotnet build --configuration ${{ env.CONFIGURATION }} ./MegaApiClient/
 
       - name: Create NuGet package
-        run: dotnet pack --configuration ${{ env.CONFIGURATION }} ./MegaApiClient/ --no-restore --no-build --output ./artifacts/ -p:PackageVersion=${{ env.GITVERSION_NUGETVERSION }}
+        run: dotnet pack --configuration ${{ env.CONFIGURATION }} ./MegaApiClient/ --no-restore --no-build --output ./artifacts/
+
+      - name: Get version
+        id: version
+        run: |
+          $version = dotnet msbuild ./MegaApiClient/ -t:MinVer -getProperty:MinVerVersion -p:TargetFramework=netstandard2.0
+          "version=$version" >> $env:GITHUB_OUTPUT
 
       - name: Upload NuGet packages
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: NuGet packages
           path: ./artifacts/*.*nupkg
@@ -51,28 +64,43 @@ jobs:
 
   test:
     name: Test 🧪
-    if: ${{ false }}  # Disable tests for now
+    if: ${{ github.event_name != 'pull_request_target' || github.event.pull_request.head.repo.full_name != github.repository }}
     timeout-minutes: 60
     runs-on: windows-latest
+    # Tests share a single Mega account and cannot run concurrently
+    concurrency:
+      group: mega-test-account
+      cancel-in-progress: false
     steps:
-      - name: Concurrent test execution check
-        uses: softprops/turnstyle@v1
-        with:
-          same-branch-only: false
-          abort-after-seconds: 1800
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
       - name: Check out repository code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - name: Install .NET SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
 
       - name: Tests
-        run: dotnet test --configuration ${{ env.CONFIGURATION }} ./MegaApiClient.Tests/ --framework net60 --logger "console;verbosity=detailed" --collect:"XPlat Code Coverage" -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Exclude="[MegaApiClient]BigInteger"
+        run: dotnet test --project ./MegaApiClient.Tests/ --configuration ${{ env.CONFIGURATION }} --output Detailed --no-progress --results-directory ./TestResults/ --report-xunit-markdown --report-xunit-markdown-filename tests.md --coverlet --coverlet-output-format cobertura --coverlet-include "[MegaApiClient]*" --coverlet-exclude "[MegaApiClient]BigInteger"
         env:
           MEGAAPICLIENT_PASSWORD: ${{ secrets.MEGAAPICLIENT_PASSWORD }}
 
-      - name: Codecov
-        uses: codecov/codecov-action@v2
+      - name: Publish tests and coverage summary
+        if: ${{ !cancelled() }}
+        run: |
+          dotnet tool install --global dotnet-reportgenerator-globaltool --version 5.6.2
+          reportgenerator "-reports:./TestResults/*.cobertura.*.xml" "-targetdir:./TestResults/coverage/" "-reporttypes:MarkdownSummaryGithub;Html"
+          Get-Content ./TestResults/tests.md, ./TestResults/coverage/SummaryGithub.md | Add-Content $env:GITHUB_STEP_SUMMARY
+
+      - name: Upload tests and coverage reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: Tests and coverage reports
+          path: ./TestResults/
 
   doc:
     name: Documentation 📚
@@ -80,75 +108,72 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Check out repository code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
 
       - name: Install DocFX
-        run: nuget install docfx.console -Version 2.58.9
+        run: dotnet tool install --global docfx --version 2.82.0
+
+      - name: Generate API metadata
+        run: docfx metadata ./docs/docfx.json
 
       - name: Build documentation
-        run: |
-          ./docfx.console.2.58.9/tools/docfx.exe metadata ./docs/docfx.json
-          ./docfx.console.2.58.9/tools/docfx.exe build ./docs/docfx.json --globalMetadata "{'_appFooter': 'Copyright © 2013-2024 - Gregoire Pailler - MegaApiClient ${{ needs.build.outputs.semVer }}'}"
-          
+        run: docfx build ./docs/docfx.json --metadata "_appFooter=Copyright © 2013-2026 - Gregoire Pailler - MegaApiClient ${{ needs.build.outputs.version }}"
+
       - name: Upload Documentation
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Documentation
           path: ./docs/_site/
           if-no-files-found: error
 
-  deploy:
-    name: Deploy 🚀
-    needs: [ build, doc ]
-    runs-on: windows-latest
-    steps:
-      - name: Download NuGet packages
-        uses: actions/download-artifact@v4
-        with:
-          name: NuGet packages
-          path: ./artifacts/
-
-      - name: Publish on MyGet
-        run: |
-          cd ./artifacts/
-          dotnet nuget push *.nupkg --source https://www.myget.org/F/megaapiclient/api/v3/index.json --api-key ${{ secrets.MYGET_SECRET }}
-
   deploy-release:
     name: Deploy release 🚀🌐
-    needs: [ build, doc ]
+    needs: [ build, test, doc ]
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write # GitHub release and gh-pages branch
+      id-token: write # OIDC token for NuGet trusted publishing
     steps:
       - name: Check out repository code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Download NuGet packages
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: NuGet packages
           path: ./artifacts/
 
       - name: Download Documentation
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: Documentation
           path: ./docs/_site/
 
       - name: Publish Documentation
-        uses: JamesIves/github-pages-deploy-action@4.1.0
+        uses: JamesIves/github-pages-deploy-action@v4
         with:
           branch: gh-pages
           folder: ./docs/_site/
 
       - name: Create Release
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           files: ./artifacts/*.nupkg
           draft: true
 
+      - name: NuGet login (OIDC)
+        id: nuget-login
+        uses: NuGet/login@v1
+        with:
+          user: gpailler
+
       - name: Publish on NuGet
         run: |
           cd ./artifacts/
-          dotnet nuget push *.nupkg --source https://api.nuget.org/v3/index.json --api-key ${{ secrets.NUGET_SECRET }}
+          dotnet nuget push *.nupkg --source https://api.nuget.org/v3/index.json --api-key ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
