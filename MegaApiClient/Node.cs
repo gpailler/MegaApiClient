@@ -129,6 +129,11 @@
     internal const int IdLength = 8;
 
     /// <summary>
+    /// The node is the shared folder of a folder link
+    /// </summary>
+    internal bool IsFolderLinkRoot => _masterKeyHandle != null && _masterKeyHandle == Id;
+
+    /// <summary>
     /// Handle of a key serialized as "handle:key"
     /// </summary>
     internal static string GetKeyHandle(string serializedKey)
@@ -318,16 +323,8 @@
     {
       get
       {
-        if (_node.SerializedKey == null)
-        {
-          return true;
-        }
-        else
-        {
-          var serializedKey = _node.SerializedKey.Split('/')[0];
-          var splitPosition = serializedKey.IndexOf(":", StringComparison.Ordinal);
-          return serializedKey.Substring(0, splitPosition) == Id;
-        }
+        // A file link has no serialized key
+        return _node.SerializedKey == null || _node.IsFolderLinkRoot;
       }
     }
   }
