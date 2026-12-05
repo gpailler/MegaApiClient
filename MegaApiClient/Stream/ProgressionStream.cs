@@ -14,7 +14,7 @@
     public ProgressionStream(Stream baseStream, IProgress<double> progress, long reportProgressChunkSize)
     {
       _baseStream = baseStream;
-      _progress = progress ?? new Progress<double>();
+      _progress = progress;
       _reportProgressChunkSize = reportProgressChunkSize;
     }
 
@@ -38,7 +38,7 @@
       // Report 100% progress only if it was not already sent
       if (_chunkSize != 0)
       {
-        _progress.Report(100);
+        _progress?.Report(100);
       }
     }
 
@@ -81,7 +81,7 @@
       if (_chunkSize >= _reportProgressChunkSize)
       {
         _chunkSize = 0;
-        _progress.Report(Position / (double)Length * 100);
+        _progress?.Report(Position / (double)Length * 100);
       }
     }
   }

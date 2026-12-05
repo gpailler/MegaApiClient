@@ -3,7 +3,9 @@
   using System;
   using System.IO;
   using System.Net;
+  using System.Net.Http;
   using System.Net.Sockets;
+  using System.Threading;
   using System.Threading.Tasks;
   using Polly;
   using CG.Web.MegaApiClient.Tests.Context;
@@ -12,7 +14,7 @@
   {
     private static IWebClient s_webClient = CreateWebClient();
 
-    private readonly Policy _policy;
+    private readonly AsyncPolicy _policy;
     private readonly Action<string> _logMessageAction;
 
     public TestWebClient(int maxRetry, Action<string> logMessageAction)
@@ -22,7 +24,8 @@
         .Or<SocketException>()
         .Or<TaskCanceledException>()
         .Or<AggregateException>()
-        .WaitAndRetry(maxRetry, retryAttempt => TimeSpan.FromSeconds(Math.Pow(2, retryAttempt)), OnRetry);
+        .Or<HttpRequestException>()
+        .WaitAndRetryAsync(maxRetry, retryAttempt => TimeSpan.FromSeconds(Math.Pow(2, retryAttempt)), OnRetry);
       _logMessageAction = logMessageAction;
     }
 
@@ -42,57 +45,52 @@
       set => s_webClient.BufferSize = value;
     }
 
-    public string PostRequestJson(Uri url, string jsonData)
+    public Task<string> PostRequestJsonAsync(Uri url, string jsonData, string hashcash, CancellationToken cancellationToken)
     {
-      return PostRequestJson(url, jsonData, null);
-    }
-
-    public string PostRequestJson(Uri url, string jsonData, string hashcash)
-    {
-      return _policy.Execute(() =>
+      return _policy.ExecuteAsync(async () =>
       {
-        var result = s_webClient.PostRequestJson(url, jsonData, hashcash);
+        var result = await s_webClient.PostRequestJsonAsync(url, jsonData, hashcash, cancellationToken);
         OnCalled?.Invoke(CallType.PostRequestJson, url);
 
         return result;
       });
     }
 
-    public string PostRequestRaw(Uri url, Stream dataStream)
+    public Task<string> PostRequestRawAsync(Uri url, Stream dataStream, CancellationToken cancellationToken)
     {
-      return _policy.Execute(() =>
+      return _policy.ExecuteAsync(async () =>
       {
         // Create a copy of the stream because webClient can dispose it
         // It's useful in case of retries
         var dataStreamCopy = CloneStream(dataStream);
 
-        var result = s_webClient.PostRequestRaw(url, dataStreamCopy);
+        var result = await s_webClient.PostRequestRawAsync(url, dataStreamCopy, cancellationToken);
         OnCalled?.Invoke(CallType.PostRequestRaw, url);
 
         return result;
       });
     }
 
-    public Stream PostRequestRawAsStream(Uri url, Stream dataStream)
+    public Task<Stream> PostRequestRawAsStreamAsync(Uri url, Stream dataStream, CancellationToken cancellationToken)
     {
-      return _policy.Execute(() =>
+      return _policy.ExecuteAsync(async () =>
       {
         // Create a copy of the stream because webClient can dispose it
         // It's useful in case of retries
         var dataStreamCopy = CloneStream(dataStream);
 
-        var result = s_webClient.PostRequestRawAsStream(url, dataStreamCopy);
+        var result = await s_webClient.PostRequestRawAsStreamAsync(url, dataStreamCopy, cancellationToken);
         OnCalled?.Invoke(CallType.PostRequestRawAsStream, url);
 
         return result;
       });
     }
 
-    public Stream GetRequestRaw(Uri url)
+    public Task<Stream> GetRequestRawAsync(Uri url, CancellationToken cancellationToken)
     {
-      return _policy.Execute(() =>
+      return _policy.ExecuteAsync(async () =>
       {
-        var result = s_webClient.GetRequestRaw(url);
+        var result = await s_webClient.GetRequestRawAsync(url, cancellationToken);
         OnCalled?.Invoke(CallType.GetRequestRaw, url);
 
         return result;

@@ -6,6 +6,7 @@
   using System.Reflection;
   using System.Text;
   using System.Threading;
+  using System.Threading.Tasks;
   using System.Security.Authentication;
   using System.Net.Http;
   using System.Net.Http.Headers;
@@ -20,7 +21,6 @@
 
     public WebClient(int responseTimeout = DefaultResponseTimeout, ProductInfoHeaderValue userAgent = null)
     {
-
       if (responseTimeout == DefaultResponseTimeout && userAgent == null)
       {
         _httpClient = s_sharedHttpClient;
@@ -33,51 +33,40 @@
 
     public int BufferSize { get; set; } = Options.DefaultBufferSize;
 
-    public string PostRequestJson(Uri url, string jsonData)
+    public async Task<string> PostRequestJsonAsync(Uri url, string jsonData, string hashcash, CancellationToken cancellationToken)
     {
       using (var jsonStream = new MemoryStream(jsonData.ToBytes()))
       {
-        using (var responseStream = PostRequest(url, jsonStream, "application/json", null))
+        using (var responseStream = await PostRequestAsync(url, jsonStream, "application/json", hashcash, cancellationToken).ConfigureAwait(false))
         {
-          return StreamToString(responseStream);
+          return await StreamToStringAsync(responseStream, cancellationToken).ConfigureAwait(false);
         }
       }
     }
 
-    public string PostRequestJson(Uri url, string jsonData, string hashcash)
+    public async Task<string> PostRequestRawAsync(Uri url, Stream dataStream, CancellationToken cancellationToken)
     {
-      using (var jsonStream = new MemoryStream(jsonData.ToBytes()))
+      using (var responseStream = await PostRequestAsync(url, dataStream, "application/json", null, cancellationToken).ConfigureAwait(false))
       {
-        using (var responseStream = PostRequest(url, jsonStream, "application/json", hashcash))
-        {
-          return StreamToString(responseStream);
-        }
+        return await StreamToStringAsync(responseStream, cancellationToken).ConfigureAwait(false);
       }
     }
 
-    public string PostRequestRaw(Uri url, Stream dataStream)
+    public Task<Stream> PostRequestRawAsStreamAsync(Uri url, Stream dataStream, CancellationToken cancellationToken)
     {
-      using (var responseStream = PostRequest(url, dataStream, "application/json"))
-      {
-        return StreamToString(responseStream);
-      }
+      return PostRequestAsync(url, dataStream, "application/octet-stream", null, cancellationToken);
     }
 
-    public Stream PostRequestRawAsStream(Uri url, Stream dataStream)
+    public async Task<Stream> GetRequestRawAsync(Uri url, CancellationToken cancellationToken)
     {
-      return PostRequest(url, dataStream, "application/octet-stream");
+      var requestMessage = new HttpRequestMessage(HttpMethod.Get, url);
+      var response = await _httpClient.SendAsync(requestMessage, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+      EnsureSuccessStatusCode(response);
+
+      return await ReadAsStreamAsync(response, cancellationToken).ConfigureAwait(false);
     }
 
-    public Stream GetRequestRaw(Uri url)
-    {
-      return _httpClient.GetStreamAsync(url).Result;
-    }
-
-    private Stream PostRequest(Uri url, Stream dataStream, string contentType) {
-      return PostRequest(url, dataStream, contentType, null);
-    }
-
-    private Stream PostRequest(Uri url, Stream dataStream, string contentType, string hashcash)
+    private async Task<Stream> PostRequestAsync(Uri url, Stream dataStream, string contentType, string hashcash, CancellationToken cancellationToken)
     {
       using (var content = new StreamContent(dataStream, BufferSize))
       {
@@ -88,12 +77,12 @@
           Content = content
         };
 
-        if(hashcash != null)
+        if (hashcash != null)
         {
           requestMessage.Headers.Add("X-Hashcash", hashcash);
         }
 
-        var response = _httpClient.SendAsync(requestMessage, HttpCompletionOption.ResponseHeadersRead).Result;
+        var response = await _httpClient.SendAsync(requestMessage, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode
             && response.StatusCode == HttpStatusCode.InternalServerError
             && response.ReasonPhrase == "Server Too Busy")
@@ -101,31 +90,57 @@
           return new MemoryStream(Encoding.UTF8.GetBytes(((long)ApiResultCode.RequestFailedRetry).ToString()));
         }
 
-        if(!response.IsSuccessStatusCode
-           && response.StatusCode == HttpStatusCode.PaymentRequired
-           && response.Headers.TryGetValues("X-Hashcash", out var hashcashValues))
-         {
-           foreach(var value in hashcashValues)
-           {
-             hashcash = value;
-             break;
-           }
+        if (!response.IsSuccessStatusCode
+            && response.StatusCode == HttpStatusCode.PaymentRequired
+            && response.Headers.TryGetValues("X-Hashcash", out var hashcashValues))
+        {
+          foreach (var value in hashcashValues)
+          {
+            hashcash = value;
+            break;
+          }
 
-          var json = $"[{(long)ApiResultCode.HashcashRequired}, \"{hashcash}\"]"; 
+          var json = $"[{(long)ApiResultCode.HashcashRequired}, \"{hashcash}\"]";
           return new MemoryStream(Encoding.UTF8.GetBytes(json));
-         }
+        }
 
-        response.EnsureSuccessStatusCode();
+        EnsureSuccessStatusCode(response);
 
-        return response.Content.ReadAsStreamAsync().Result;
+        return await ReadAsStreamAsync(response, cancellationToken).ConfigureAwait(false);
       }
     }
 
-    private string StreamToString(Stream stream)
+    private static void EnsureSuccessStatusCode(HttpResponseMessage response)
     {
-      using (var streamReader = new StreamReader(stream, Encoding.UTF8))
+      try
       {
-        return streamReader.ReadToEnd();
+        response.EnsureSuccessStatusCode();
+      }
+      catch
+      {
+        // The connection is released without waiting for the garbage collector
+        response.Dispose();
+        throw;
+      }
+    }
+
+    // Opening the stream of a response can only be cancelled on .NET 8
+    private static Task<Stream> ReadAsStreamAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+#if NET8_0_OR_GREATER
+      return response.Content.ReadAsStreamAsync(cancellationToken);
+#else
+      cancellationToken.ThrowIfCancellationRequested();
+
+      return response.Content.ReadAsStreamAsync();
+#endif
+    }
+
+    private static async Task<string> StreamToStringAsync(Stream stream, CancellationToken cancellationToken)
+    {
+      using (var streamReader = new StreamReader(new CancellableStream(stream, cancellationToken), Encoding.UTF8))
+      {
+        return await streamReader.ReadToEndAsync().ConfigureAwait(false);
       }
     }
 

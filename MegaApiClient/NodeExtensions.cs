@@ -41,8 +41,8 @@
 
     public static async Task<long> GetFolderSizeAsync(this INode node, IMegaApiClient client)
     {
-      var allNodes = await client.GetNodesAsync();
-      return await node.GetFolderSizeAsync(allNodes);
+      var allNodes = await client.GetNodesAsync().ConfigureAwait(false);
+      return await node.GetFolderSizeAsync(allNodes).ConfigureAwait(false);
     }
 
     public static async Task<long> GetFolderSizeAsync(this INode node, IEnumerable<INode> allNodes)
@@ -62,7 +62,7 @@
         }
         else if (childNode.Type == NodeType.Directory)
         {
-          var size = await childNode.GetFolderSizeAsync(allNodes);
+          var size = await childNode.GetFolderSizeAsync(allNodes).ConfigureAwait(false);
           folderSize += size;
         }
       }
