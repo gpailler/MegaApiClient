@@ -30,7 +30,7 @@
     public long UsedQuota { get; set; }
 
     [JsonPropertyName("cstrgn")]
-    public Dictionary<string, long[]> MetricsSerialized { get; set; }
+    public Dictionary<string, long[]> MetricsSerialized { get; set; } = null!;
 
     [JsonIgnore]
     public IEnumerable<IStorageMetrics> Metrics => MetricsSerialized.Select(x => (IStorageMetrics)new StorageMetrics(x.Key, x.Value));

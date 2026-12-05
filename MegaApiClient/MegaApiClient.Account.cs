@@ -29,7 +29,7 @@
     /// <param name="mfaKey"></param>
     /// <returns><see cref="AuthInfos" /> object containing encrypted data</returns>
     /// <exception cref="ArgumentNullException">email or password is null</exception>
-    public async Task<AuthInfos> GenerateAuthInfosAsync(string email, string password, string mfaKey)
+    public async Task<AuthInfos> GenerateAuthInfosAsync(string email, string password, string? mfaKey)
     {
       if (string.IsNullOrEmpty(email))
       {
@@ -48,7 +48,7 @@
       if (preLoginResponse.Version == 2 && !string.IsNullOrEmpty(preLoginResponse.Salt))
       {
         // Mega uses a new way to hash password based on a salt sent by Mega during prelogin
-        var saltBytes = preLoginResponse.Salt.FromBase64();
+        var saltBytes = preLoginResponse.Salt!.FromBase64();
         var passwordBytes = password.ToBytesPassword();
         const int Iterations = 100000;
 
@@ -101,7 +101,7 @@
     /// <exception cref="ApiException">Service is not available or credentials are invalid</exception>
     /// <exception cref="ArgumentNullException">email or password is null</exception>
     /// <exception cref="NotSupportedException">Already logged in</exception>
-    public async Task<LogonSessionToken> LoginAsync(string email, string password, string mfaKey = null)
+    public async Task<LogonSessionToken> LoginAsync(string email, string password, string? mfaKey = null)
     {
       var authInfos = await GenerateAuthInfosAsync(email, password, mfaKey).ConfigureAwait(false);
 
@@ -139,15 +139,15 @@
       var response = await RequestAsync<LoginResponse>(request).ConfigureAwait(false);
 
       // Decrypt master key using our password key
-      var cryptedMasterKey = response.MasterKey.FromBase64();
+      var cryptedMasterKey = response.MasterKey!.FromBase64();
       _masterKey = Crypto.DecryptKey(cryptedMasterKey, authInfos.PasswordAesKey);
 
       // Decrypt RSA private key using decrypted master key
-      var cryptedRsaPrivateKey = response.PrivateKey.FromBase64();
+      var cryptedRsaPrivateKey = response.PrivateKey!.FromBase64();
       var rsaPrivateKeyComponents = Crypto.GetRsaPrivateKeyComponents(cryptedRsaPrivateKey, _masterKey);
 
       // Decrypt session id
-      var encryptedSid = response.SessionId.FromBase64();
+      var encryptedSid = response.SessionId!.FromBase64();
       var sid = Crypto.RsaDecrypt(encryptedSid.FromMPINumber(), rsaPrivateKeyComponents[0], rsaPrivateKeyComponents[1], rsaPrivateKeyComponents[2]);
 
       // Session id contains only the first 43 bytes
@@ -255,7 +255,7 @@
         throw new NotSupportedException("Anonymous login is not supported");
       }
 
-      return Task.FromResult(_masterKey.ToBase64());
+      return Task.FromResult(_masterKey!.ToBase64());
     }
 
     /// <summary>

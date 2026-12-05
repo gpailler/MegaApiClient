@@ -13,9 +13,9 @@ namespace CG.Web.MegaApiClient
     private const int UpdateKeysAttributeAttempts = 5;
 
     private bool _keysAttributeLoaded;
-    private KeysAttribute _keysAttribute;
-    private byte[] _keysAttributeContainer;
-    private string _keysAttributeVersion;
+    private KeysAttribute? _keysAttribute;
+    private byte[]? _keysAttributeContainer;
+    private string? _keysAttributeVersion;
     private HashSet<string> _unknownShareKeys = new HashSet<string>();
 
     /// <summary>
@@ -51,9 +51,9 @@ namespace CG.Web.MegaApiClient
     {
       // Nodes expect share keys encrypted with the master key
       var shareKeys = _keysAttribute?.ShareKeys
-        .Select(x => new SharedKey(x.NodeId, Crypto.EncryptKey(x.Key, _masterKey).ToBase64()));
+        .Select(x => new SharedKey(x.NodeId, Crypto.EncryptKey(x.Key, _masterKey!).ToBase64()));
 
-      return GetNodesResponse.Deserialize(json, _masterKey, shareKeys);
+      return GetNodesResponse.Deserialize(json, _masterKey!, shareKeys);
     }
 
     private static HashSet<string> GetUnknownShareKeys(GetNodesResponse response)
@@ -64,7 +64,7 @@ namespace CG.Web.MegaApiClient
       // or with a share key (the handle is the id of the shared node)
       var shareKeys = response.Nodes
         .Where(x => !string.IsNullOrEmpty(x.SerializedKey))
-        .SelectMany(x => x.SerializedKey.Split('/'))
+        .SelectMany(x => x.SerializedKey!.Split('/'))
         .Select(Node.GetKeyHandle)
         .Where(x => x.Length == Node.IdLength);
 
@@ -107,8 +107,8 @@ namespace CG.Web.MegaApiClient
         _keysAttributeVersion = attribute.Version;
       }
 
-      var container = attribute.Value.FromBase64();
-      var keysAttribute = KeysAttribute.Parse(container, _masterKey);
+      var container = attribute.Value!.FromBase64();
+      var keysAttribute = KeysAttribute.Parse(container, _masterKey!);
       if (_keysAttribute != null && keysAttribute.Generation < _keysAttribute.Generation)
       {
         // Never go back to an older generation
@@ -124,7 +124,7 @@ namespace CG.Web.MegaApiClient
     /// Create an export share on a node (required to create a link on a folder)
     /// </summary>
     /// <returns>The share key of the node</returns>
-    private async Task<byte[]> ShareNodeAsync(INode node)
+    private async Task<byte[]?> ShareNodeAsync(INode node)
     {
       // The attribute is always loaded again: the share key may have been added, or released, by another client
       await LoadKeysAttributeAsync().ConfigureAwait(false);
@@ -163,7 +163,7 @@ namespace CG.Web.MegaApiClient
       }
 
       // The keys of the node and its children are sent only when the share key is not already used by a share
-      var inUse = (shareKey.Flags & KeysAttribute.ShareKey.InUseFlag) != 0;
+      var inUse = (shareKey!.Flags &KeysAttribute.ShareKey.InUseFlag) != 0;
       var sharedNodes = inUse ? null : await GetNodesAsync().ConfigureAwait(false);
       await RequestAsync(new ShareNodeRequest(node, shareKey.Key, sharedNodes)).ConfigureAwait(false);
       if (!inUse && (shareKey.Flags & KeysAttribute.ShareKey.TrustedFlag) != 0)
@@ -181,7 +181,7 @@ namespace CG.Web.MegaApiClient
       return shareKey.Key;
     }
 
-    private static KeysAttribute.ShareKey FindShareKey(KeysAttribute keysAttribute, INode node)
+    private static KeysAttribute.ShareKey? FindShareKey(KeysAttribute keysAttribute, INode node)
     {
       return keysAttribute.ShareKeys.FirstOrDefault(x => x.NodeId == node.Id);
     }
@@ -191,10 +191,10 @@ namespace CG.Web.MegaApiClient
       for (var attempt = 1; ; attempt++)
       {
         // The update is applied on a copy and kept only when Mega accepts it
-        var keysAttribute = KeysAttribute.Parse(_keysAttributeContainer, _masterKey);
+        var keysAttribute = KeysAttribute.Parse(_keysAttributeContainer!, _masterKey!);
         update(keysAttribute);
         keysAttribute.Generation++;
-        var container = keysAttribute.Serialize(_masterKey);
+        var container = keysAttribute.Serialize(_masterKey!);
 
         try
         {

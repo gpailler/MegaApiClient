@@ -11,7 +11,7 @@
 
       if (node is PublicNode publicNode)
       {
-        QueryArguments["n"] = publicNode.ShareId;
+        QueryArguments["n"] = publicNode.ShareId!;
       }
     }
 
@@ -40,15 +40,15 @@
   internal class DownloadUrlResponse
   {
     [JsonPropertyName("g")]
-    public string Url { get; set; }
+    public string Url { get; set; } = null!;
 
     [JsonPropertyName("s")]
     public long Size { get; set; }
 
     [JsonPropertyName("at")]
-    public string SerializedAttributes { get; set; }
+    public string SerializedAttributes { get; set; } = null!;
 
     [JsonPropertyName("fa")]
-    public string SerializedFileAttributes { get; set; }
+    public string? SerializedFileAttributes { get; set; }
   }
 }

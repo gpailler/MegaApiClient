@@ -14,7 +14,7 @@
     /// Master key for the accounts sending their share keys to Mega (or null for the accounts
     /// storing them in the ^!keys attribute)
     /// </param>
-    public ShareNodeRequest(INode node, byte[] shareKey, IEnumerable<INode> nodes, byte[] masterKey = null)
+    public ShareNodeRequest(INode node, byte[] shareKey, IEnumerable<INode>? nodes, byte[]? masterKey = null)
       : base("s2")
     {
       Id = node.Id;
@@ -35,13 +35,13 @@
       Share = new ShareData(node.Id);
       foreach (var sharedNode in new[] { node }.Concat(GetRecursiveChildren(nodes.ToArray(), node)))
       {
-        Share.AddItem(sharedNode.Id, ((INodeCrypto)sharedNode).FullKey, shareKey);
+        Share.AddItem(sharedNode.Id, ((INodeCrypto)sharedNode).FullKey!, shareKey);
       }
     }
 
     private IEnumerable<INode> GetRecursiveChildren(INode[] nodes, INode parent)
     {
-      var parentIds = new Dictionary<string, string>();
+      var parentIds = new Dictionary<string, string?>();
       foreach (var node in nodes)
       {
         parentIds[node.Id] = node.ParentId;
@@ -71,7 +71,7 @@
     public ShareOption[] Options { get; set; }
 
     [JsonPropertyName("cr")]
-    public ShareData Share { get; set; }
+    public ShareData? Share { get; set; }
 
     [JsonPropertyName("ok")]
     public string SharedKey { get; set; }

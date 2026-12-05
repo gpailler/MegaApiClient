@@ -4,6 +4,8 @@
     <TargetFramework>net10.0</TargetFramework>
     <OutputType>Exe</OutputType>
     <RootNamespace>CG.Web.MegaApiClient.Tests</RootNamespace>
+    <!-- The tests are not annotated but they include annotated files of the library -->
+    <Nullable>annotations</Nullable>
     <!-- Signed to access the internal members of the library -->
     <SignAssembly>True</SignAssembly>
     <AssemblyOriginatorKeyFile>../key.snk</AssemblyOriginatorKeyFile>

@@ -50,7 +50,7 @@ namespace CG.Web.MegaApiClient.Serialization
     /// Some Mega clients do not escape the control characters (tab, line feed...) of a name
     /// and System.Text.Json rejects them
     /// </summary>
-    public static Attributes Deserialize(string json)
+    public static Attributes? Deserialize(string json)
     {
       return JsonSerializer.Deserialize(EscapeControlCharacters(json), MegaJsonContext.Instance.Attributes);
     }
@@ -68,7 +68,7 @@ namespace CG.Web.MegaApiClient.Serialization
 
     private static string EscapeControlCharacters(string json)
     {
-      StringBuilder result = null;
+      StringBuilder? result = null;
       var inString = false;
       for (var i = 0; i < json.Length; i++)
       {

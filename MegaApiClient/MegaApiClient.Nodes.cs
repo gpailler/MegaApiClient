@@ -11,7 +11,7 @@
   public partial class MegaApiClient
   {
     private static readonly Uri s_baseUri = new Uri("https://mega.nz");
-    private Node _trashNode;
+    private Node? _trashNode;
 
     /// <summary>
     /// Retrieve all filesystem nodes
@@ -81,7 +81,7 @@
 
       if (moveToTrash)
       {
-        await MoveAsync(node, _trashNode).ConfigureAwait(false);
+        await MoveAsync(node, _trashNode!).ConfigureAwait(false);
       }
       else
       {
@@ -119,10 +119,10 @@
 
       var key = Crypto.CreateAesKey();
       var attributes = Crypto.EncryptAttributes(new Attributes(name), key);
-      var encryptedKey = Crypto.EncryptAes(key, _masterKey);
+      var encryptedKey = Crypto.EncryptAes(key, _masterKey!);
 
       var request = CreateNodeRequest.CreateFolderNodeRequest(parent, attributes.ToBase64(), encryptedKey.ToBase64(), key);
-      var response = GetNodesResponse.Deserialize(await RequestAsync(request).ConfigureAwait(false), _masterKey);
+      var response = GetNodesResponse.Deserialize(await RequestAsync(request).ConfigureAwait(false), _masterKey!);
       return response.Nodes[0];
     }
 
@@ -149,7 +149,7 @@
 
       EnsureLoggedIn();
 
-      byte[] shareKey = null;
+      byte[]? shareKey = null;
       if (node.Type == NodeType.Directory)
       {
         // Request an export share on the node or we will receive an AccessDenied
@@ -168,7 +168,7 @@
           "/{0}/{1}#{2}",
           node.Type == NodeType.Directory ? "folder" : "file",
           response,
-          (shareKey ?? nodeCrypto.FullKey).ToBase64()));
+          (shareKey ?? nodeCrypto.FullKey)!.ToBase64()));
     }
 
     /// <summary>
@@ -311,34 +311,35 @@
 
       EnsureLoggedIn();
 
-      var encryptedAttributes = Crypto.EncryptAttributes(new Attributes(newName, ((Node)node).Attributes), nodeCrypto.Key);
+      var encryptedAttributes = Crypto.EncryptAttributes(new Attributes(newName, ((Node)node).Attributes!), nodeCrypto.Key!);
       await RequestAsync(new RenameRequest(node, encryptedAttributes.ToBase64())).ConfigureAwait(false);
       var nodes = await GetNodesAsync().ConfigureAwait(false);
 
       return nodes.First(n => n.Equals(node));
     }
 
-    private void GetPartsFromUri(Uri uri, out string id, out byte[] iv, out byte[] metaMac, out byte[] key)
+    private void GetPartsFromUri(Uri uri, out string id, out byte[]? iv, out byte[]? metaMac, out byte[] key)
     {
-      if (!TryGetPartsFromUri(uri, out id, out var decryptedKey, out var isFolder)
-          && !TryGetPartsFromLegacyUri(uri, out id, out decryptedKey, out isFolder))
+      if (!TryGetPartsFromUri(uri, out var uriId, out var decryptedKey, out var isFolder)
+          && !TryGetPartsFromLegacyUri(uri, out uriId, out decryptedKey, out isFolder))
       {
         throw new ArgumentException(string.Format("Invalid uri. Unable to extract Id and Key from the uri {0}", uri));
       }
 
+      id = uriId!;
       if (isFolder)
       {
         iv = null;
         metaMac = null;
-        key = decryptedKey;
+        key = decryptedKey!;
       }
       else
       {
-        Crypto.GetPartsFromDecryptedKey(decryptedKey, out iv, out metaMac, out key);
+        Crypto.GetPartsFromDecryptedKey(decryptedKey!, out iv, out metaMac, out key);
       }
     }
 
-    private bool TryGetPartsFromUri(Uri uri, out string id, out byte[] decryptedKey, out bool isFolder)
+    private bool TryGetPartsFromUri(Uri uri, out string? id, out byte[]? decryptedKey, out bool isFolder)
     {
       var uriRegex = new Regex(@"/(?<type>(file|folder))/(?<id>[^#]+)#(?<key>[^$/]+)");
       var match = uriRegex.Match(uri.PathAndQuery + uri.Fragment);
@@ -358,7 +359,7 @@
       }
     }
 
-    private bool TryGetPartsFromLegacyUri(Uri uri, out string id, out byte[] decryptedKey, out bool isFolder)
+    private bool TryGetPartsFromLegacyUri(Uri uri, out string? id, out byte[]? decryptedKey, out bool isFolder)
     {
       var uriRegex = new Regex(@"#(?<type>F?)!(?<id>[^!]+)!(?<key>[^$!\?]+)");
       var match = uriRegex.Match(uri.Fragment);

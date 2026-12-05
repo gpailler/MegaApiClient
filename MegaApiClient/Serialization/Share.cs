@@ -36,11 +36,11 @@
 
     public class ShareDataItem
     {
-      public string NodeId { get; set; }
+      public string NodeId { get; set; } = null!;
 
-      public byte[] Data { get; set; }
+      public byte[] Data { get; set; } = null!;
 
-      public byte[] Key { get; set; }
+      public byte[] Key { get; set; } = null!;
     }
   }
 

@@ -8,13 +8,13 @@
   internal class NodeData
   {
     [JsonPropertyName("h")]
-    public string Id { get; set; }
+    public string Id { get; set; } = null!;
 
     [JsonPropertyName("p")]
-    public string ParentId { get; set; }
+    public string? ParentId { get; set; }
 
     [JsonPropertyName("u")]
-    public string Owner { get; set; }
+    public string? Owner { get; set; }
 
     [JsonPropertyName("t")]
     public NodeType Type { get; set; }
@@ -26,18 +26,18 @@
     public long CreationDate { get; set; }
 
     [JsonPropertyName("a")]
-    public string Attributes { get; set; }
+    public string? Attributes { get; set; }
 
     [JsonPropertyName("k")]
-    public string Key { get; set; }
+    public string? Key { get; set; }
 
     [JsonPropertyName("fa")]
-    public string FileAttributes { get; set; }
+    public string? FileAttributes { get; set; }
 
     [JsonPropertyName("su")]
-    public string SharingId { get; set; }
+    public string? SharingId { get; set; }
 
     [JsonPropertyName("sk")]
-    public string SharingKey { get; set; }
+    public string? SharingKey { get; set; }
   }
 }

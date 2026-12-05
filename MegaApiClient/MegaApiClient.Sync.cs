@@ -11,7 +11,7 @@ namespace CG.Web.MegaApiClient
   public partial class MegaApiClient
   {
     /// <inheritdoc cref="GenerateAuthInfosAsync(string, string, string)" />
-    public AuthInfos GenerateAuthInfos(string email, string password, string mfaKey = null)
+    public AuthInfos GenerateAuthInfos(string email, string password, string? mfaKey = null)
     {
       return GenerateAuthInfosAsync(email, password, mfaKey).GetAwaiter().GetResult();
     }
@@ -167,7 +167,7 @@ namespace CG.Web.MegaApiClient
     }
 
     /// <inheritdoc cref="DownloadFileAttributeAsync" />
-    public Stream DownloadFileAttribute(INode node, FileAttributeType fileAttributeType, CancellationToken? cancellationToken = null)
+    public Stream? DownloadFileAttribute(INode node, FileAttributeType fileAttributeType, CancellationToken? cancellationToken = null)
     {
       return DownloadFileAttributeAsync(node, fileAttributeType, cancellationToken).GetAwaiter().GetResult();
     }

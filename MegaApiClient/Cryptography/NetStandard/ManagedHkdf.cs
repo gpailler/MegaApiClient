@@ -11,7 +11,7 @@ namespace CG.Web.MegaApiClient.Cryptography
   {
     private const int HashLength = 32;
 
-    public static byte[] DeriveKey(byte[] inputKeyMaterial, byte[] salt, byte[] info, int length)
+    public static byte[] DeriveKey(byte[] inputKeyMaterial, byte[]? salt, byte[]? info, int length)
     {
       if (length < 0 || length > 255 * HashLength)
       {

@@ -9,7 +9,7 @@
   {
     int BufferSize { get; set; }
 
-    Task<string> PostRequestJsonAsync(Uri url, string jsonData, string hashcash, CancellationToken cancellationToken);
+    Task<string> PostRequestJsonAsync(Uri url, string jsonData, string? hashcash, CancellationToken cancellationToken);
 
     Task<string> PostRequestRawAsync(Uri url, Stream dataStream, CancellationToken cancellationToken);
 

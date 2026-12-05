@@ -50,11 +50,11 @@
     }
 
     [JsonPropertyName("n")]
-    public string Name { get; set; }
+    public string? Name { get; set; }
 
     [JsonPropertyName("c")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string SerializedFingerprint { get; set; }
+    public string? SerializedFingerprint { get; set; }
 
     [JsonIgnore]
     public DateTime? ModificationDate
@@ -122,7 +122,7 @@
 
         for (uint i = 0; i < CrcArrayLength; i++)
         {
-          byte[] crc32ValBytes = null;
+          byte[]? crc32ValBytes = null;
 
           var seed = Crc32.DefaultSeed;
           for (uint j = 0; j < blocks; j++)
@@ -150,7 +150,7 @@
             }
           }
 
-          crcVal = BitConverter.ToUInt32(crc32ValBytes, 0);
+          crcVal = BitConverter.ToUInt32(crc32ValBytes!, 0);
 
           crc[i] = crcVal;
         }

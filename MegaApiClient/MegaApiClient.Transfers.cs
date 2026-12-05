@@ -25,7 +25,7 @@
     /// <exception cref="ArgumentNullException">node or outputFile is null</exception>
     /// <exception cref="ArgumentException">node is not valid (only <see cref="NodeType.File" /> can be downloaded)</exception>
     /// <exception cref="DownloadException">Checksum is invalid. Downloaded data are corrupted</exception>
-    public async Task DownloadFileAsync(INode node, string outputFile, IProgress<double> progress = null, CancellationToken? cancellationToken = null)
+    public async Task DownloadFileAsync(INode node, string outputFile, IProgress<double>? progress = null, CancellationToken? cancellationToken = null)
     {
       if (node == null)
       {
@@ -56,7 +56,7 @@
     /// <exception cref="ArgumentNullException">uri or outputFile is null</exception>
     /// <exception cref="ArgumentException">Uri is not valid (id and key are required)</exception>
     /// <exception cref="DownloadException">Checksum is invalid. Downloaded data are corrupted</exception>
-    public async Task DownloadFileAsync(Uri uri, string outputFile, IProgress<double> progress = null, CancellationToken? cancellationToken = null)
+    public async Task DownloadFileAsync(Uri uri, string outputFile, IProgress<double>? progress = null, CancellationToken? cancellationToken = null)
     {
       if (uri == null)
       {
@@ -86,7 +86,7 @@
     /// <exception cref="ArgumentNullException">node is null</exception>
     /// <exception cref="ArgumentException">node is not valid (only <see cref="NodeType.File" /> can be downloaded)</exception>
     /// <exception cref="DownloadException">Checksum is invalid. Downloaded data are corrupted</exception>
-    public async Task<Stream> DownloadAsync(INode node, IProgress<double> progress = null, CancellationToken? cancellationToken = null)
+    public async Task<Stream> DownloadAsync(INode node, IProgress<double>? progress = null, CancellationToken? cancellationToken = null)
     {
       if (node == null)
       {
@@ -122,7 +122,7 @@
     /// <exception cref="ArgumentNullException">uri is null</exception>
     /// <exception cref="ArgumentException">Uri is not valid (id and key are required)</exception>
     /// <exception cref="DownloadException">Checksum is invalid. Downloaded data are corrupted</exception>
-    public async Task<Stream> DownloadAsync(Uri uri, IProgress<double> progress = null, CancellationToken? cancellationToken = null)
+    public async Task<Stream> DownloadAsync(Uri uri, IProgress<double>? progress = null, CancellationToken? cancellationToken = null)
     {
       if (uri == null)
       {
@@ -152,7 +152,7 @@
     /// <exception cref="ArgumentNullException">filename or parent is null</exception>
     /// <exception cref="FileNotFoundException">filename is not found</exception>
     /// <exception cref="ArgumentException">parent is not valid (all types except <see cref="NodeType.File" /> are supported)</exception>
-    public async Task<INode> UploadFileAsync(string filename, INode parent, IProgress<double> progress = null, CancellationToken? cancellationToken = null)
+    public async Task<INode> UploadFileAsync(string filename, INode parent, IProgress<double>? progress = null, CancellationToken? cancellationToken = null)
     {
       if (string.IsNullOrEmpty(filename))
       {
@@ -192,7 +192,7 @@
     /// <exception cref="ApiException">Mega.co.nz service reports an error</exception>
     /// <exception cref="ArgumentNullException">stream or name or parent is null</exception>
     /// <exception cref="ArgumentException">parent is not valid (all types except <see cref="NodeType.File" /> are supported)</exception>
-    public async Task<INode> UploadAsync(Stream stream, string name, INode parent, IProgress<double> progress = null, DateTime? modificationDate = null, CancellationToken? cancellationToken = null)
+    public async Task<INode> UploadAsync(Stream stream, string name, INode parent, IProgress<double>? progress = null, DateTime? modificationDate = null, CancellationToken? cancellationToken = null)
     {
       if (stream == null)
       {
@@ -248,7 +248,7 @@
         {
           long chunkStartPosition = 0;
           var chunksSizesToUpload = ComputeChunksSizesToUpload(encryptedStream.ChunksPositions, encryptedStream.Length).ToArray();
-          Uri uri = null;
+          Uri? uri = null;
           for (var i = 0; i < chunksSizesToUpload.Length; i++)
           {
             completionHandle = string.Empty;
@@ -321,10 +321,10 @@
             fileKey[i + 16] = encryptedStream.MetaMac[i - 8];
           }
 
-          var encryptedKey = Crypto.EncryptKey(fileKey, _masterKey);
+          var encryptedKey = Crypto.EncryptKey(fileKey, _masterKey!);
 
           var createNodeRequest = CreateNodeRequest.CreateFileNodeRequest(parent, cryptedAttributes.ToBase64(), encryptedKey.ToBase64(), fileKey, completionHandle);
-          var createNodeResponse = GetNodesResponse.Deserialize(await RequestAsync(createNodeRequest, token).ConfigureAwait(false), _masterKey);
+          var createNodeResponse = GetNodesResponse.Deserialize(await RequestAsync(createNodeRequest, token).ConfigureAwait(false), _masterKey!);
           return createNodeResponse.Nodes[0];
         }
       }
@@ -343,7 +343,7 @@
     /// <exception cref="ArgumentNullException">node or outputFile is null</exception>
     /// <exception cref="ArgumentException">node is not valid (only <see cref="NodeType.File" /> can be downloaded)</exception>
     /// <exception cref="InvalidOperationException">file attribute data is invalid</exception>
-    public async Task<Stream> DownloadFileAttributeAsync(INode node, FileAttributeType fileAttributeType, CancellationToken? cancellationToken = null)
+    public async Task<Stream?> DownloadFileAttributeAsync(INode node, FileAttributeType fileAttributeType, CancellationToken? cancellationToken = null)
     {
       if (node == null)
       {
@@ -362,7 +362,7 @@
 
       EnsureLoggedIn();
 
-      var fileAttribute = node.FileAttributes.FirstOrDefault(_ => _.Type == fileAttributeType);
+      var fileAttribute = node.FileAttributes!.FirstOrDefault(_ => _.Type == fileAttributeType);
       if (fileAttribute == null)
       {
         return null;
@@ -395,7 +395,7 @@
           }
 
           data = data.CopySubArray(data.Length - DataOffset, DataOffset);
-          Stream resultStream = new MemoryStream(Crypto.DecryptAes(data, nodeCrypto.Key));
+          Stream resultStream = new MemoryStream(Crypto.DecryptAes(data, nodeCrypto.Key!));
           if (cancellationToken.HasValue)
           {
             resultStream = new CancellableStream(resultStream, token);
@@ -406,7 +406,7 @@
       }
     }
 
-    private async Task<Stream> OpenDownloadStreamAsync(RequestBase downloadRequest, byte[] key, byte[] iv, byte[] metaMac, IProgress<double> progress, CancellationToken? cancellationToken)
+    private async Task<Stream> OpenDownloadStreamAsync(RequestBase downloadRequest, byte[]? key, byte[]? iv, byte[]? metaMac, IProgress<double>? progress, CancellationToken? cancellationToken)
     {
       var token = cancellationToken.GetValueOrDefault();
       var downloadResponse = await RequestAsync<DownloadUrlResponse>(downloadRequest, token).ConfigureAwait(false);

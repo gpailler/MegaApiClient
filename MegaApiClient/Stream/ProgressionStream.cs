@@ -8,12 +8,12 @@
   internal class ProgressionStream : Stream
   {
     private readonly Stream _baseStream;
-    private readonly IProgress<double> _progress;
+    private readonly IProgress<double>? _progress;
     private readonly long _reportProgressChunkSize;
 
     private long _chunkSize;
 
-    public ProgressionStream(Stream baseStream, IProgress<double> progress, long reportProgressChunkSize)
+    public ProgressionStream(Stream baseStream, IProgress<double>? progress, long reportProgressChunkSize)
     {
       _baseStream = baseStream;
       _progress = progress;

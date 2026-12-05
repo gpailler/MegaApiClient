@@ -7,7 +7,7 @@
 
   public class CancellableStream : Stream
   {
-    private Stream _stream;
+    private readonly Stream _stream;
     private readonly CancellationToken _cancellationToken;
 
     public CancellableStream(Stream stream, CancellationToken cancellationToken)
@@ -110,8 +110,7 @@
     {
       if (disposing)
       {
-        _stream?.Dispose();
-        _stream = null;
+        _stream.Dispose();
       }
     }
   }

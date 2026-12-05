@@ -16,33 +16,33 @@ namespace CG.Web.MegaApiClient.Serialization
   internal class GetUserDataResponse
   {
     [JsonPropertyName("^!keys")]
-    public VersionedAttribute KeysAttribute { get; set; }
+    public VersionedAttribute? KeysAttribute { get; set; }
 
     internal class VersionedAttribute
     {
       [JsonPropertyName("av")]
-      public string Value { get; set; }
+      public string? Value { get; set; }
 
       [JsonPropertyName("v")]
-      public string Version { get; set; }
+      public string? Version { get; set; }
     }
   }
 
   internal class UpdateKeysAttributeRequest : RequestBase
   {
-    public UpdateKeysAttributeRequest(string value, string previousVersion)
+    public UpdateKeysAttributeRequest(string value, string? previousVersion)
       : base("upv")
     {
       KeysAttribute = new[] { value, previousVersion };
     }
 
     [JsonPropertyName("^!keys")]
-    public string[] KeysAttribute { get; set; }
+    public string?[] KeysAttribute { get; set; }
   }
 
   internal class UpdateKeysAttributeResponse
   {
     [JsonPropertyName("^!keys")]
-    public string Version { get; set; }
+    public string? Version { get; set; }
   }
 }

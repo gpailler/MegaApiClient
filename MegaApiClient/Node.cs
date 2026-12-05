@@ -13,9 +13,9 @@
   {
     private static readonly Regex s_fileAttributeRegex = new Regex(@"(?<id>\d+):(?<type>\d+)\*(?<handle>[a-zA-Z0-9-_]+)");
 
-    private byte[] _masterKey;
-    private readonly List<SharedKey> _sharedKeys;
-    private readonly string _masterKeyHandle;
+    private byte[]? _masterKey;
+    private readonly List<SharedKey>? _sharedKeys;
+    private readonly string? _masterKeyHandle;
 
     /// <param name="data">Node returned by Mega</param>
     /// <param name="masterKey">Key used to decrypt the key of the node</param>
@@ -24,7 +24,7 @@
     /// Handle of the key of the node encrypted with the master key, when the master key is
     /// the key of a folder link (or null)
     /// </param>
-    public Node(NodeData data, byte[] masterKey, List<SharedKey> sharedKeys, string masterKeyHandle = null)
+    public Node(NodeData data, byte[] masterKey, List<SharedKey>? sharedKeys, string? masterKeyHandle = null)
     {
       _masterKey = masterKey;
       _sharedKeys = sharedKeys;
@@ -45,7 +45,7 @@
       Initialize();
     }
 
-    internal Node(string id, DownloadUrlResponse downloadResponse, byte[] key, byte[] iv, byte[] metaMac)
+    internal Node(string id, DownloadUrlResponse downloadResponse, byte[] key, byte[]? iv, byte[]? metaMac)
     {
       Id = id;
       Attributes = Crypto.DecryptAttributes(downloadResponse.SerializedAttributes.FromBase64(), key);
@@ -59,7 +59,7 @@
 
     #region Public properties
 
-    public string Name => Attributes?.Name;
+    public string? Name => Attributes?.Name;
 
     public long Size { get; private set; }
 
@@ -69,21 +69,21 @@
 
     public DateTime? ModificationDate => Attributes?.ModificationDate;
 
-    public string Fingerprint => Attributes?.SerializedFingerprint;
+    public string? Fingerprint => Attributes?.SerializedFingerprint;
 
-    public Attributes Attributes { get; private set; }
+    public Attributes? Attributes { get; private set; }
 
-    public string ParentId { get; private set; }
+    public string? ParentId { get; private set; }
 
     public DateTime? CreationDate { get; private set; }
 
-    public string Owner { get; private set; }
+    public string? Owner { get; private set; }
 
-    public IFileAttribute[] FileAttributes { get; private set; }
+    public IFileAttribute[]? FileAttributes { get; private set; }
 
-    internal string SharingId { get; private set; }
+    internal string? SharingId { get; private set; }
 
-    internal string SharingKey { get; private set; }
+    internal string? SharingKey { get; private set; }
 
     internal bool EmptyKey { get; private set; }
 
@@ -91,15 +91,15 @@
 
     #region INodeCrypto
 
-    public byte[] Key { get; private set; }
+    public byte[]? Key { get; private set; }
 
-    public byte[] SharedKey { get; private set; }
+    public byte[]? SharedKey { get; private set; }
 
-    public byte[] Iv { get; private set; }
+    public byte[]? Iv { get; private set; }
 
-    public byte[] MetaMac { get; private set; }
+    public byte[]? MetaMac { get; private set; }
 
-    public byte[] FullKey { get; private set; }
+    public byte[]? FullKey { get; private set; }
 
     #endregion
 
@@ -107,11 +107,11 @@
 
     private long SerializedCreationDate { get; set; }
 
-    private string SerializedAttributes { get; set; }
+    private string? SerializedAttributes { get; set; }
 
-    internal string SerializedKey { get; private set; }
+    internal string? SerializedKey { get; private set; }
 
-    private string SerializedFileAttributes { get; set; }
+    private string? SerializedFileAttributes { get; set; }
 
     /// <summary>
     /// Length of the id of a node (the id of a user is longer)
@@ -134,9 +134,9 @@
     private void Initialize()
     {
       // Add key from incoming sharing.
-      if (SharingKey != null && _sharedKeys.Any(x => x.Id == Id) == false)
+      if (SharingKey != null && _sharedKeys!.Any(x => x.Id == Id) == false)
       {
-        _sharedKeys.Add(new SharedKey(Id, SharingKey));
+        _sharedKeys!.Add(new SharedKey(Id, SharingKey));
       }
 
       CreationDate = SerializedCreationDate.ToDateTime();
@@ -155,7 +155,7 @@
         // This can occur when a folder is shared and the parent is shared too.
         // Both keys are working so we use the first one, except when it is encrypted with
         // an unknown share key (the one encrypted with a known share key is used instead)
-        var serializedKeys = SerializedKey.Split('/');
+        var serializedKeys = SerializedKey!.Split('/');
         var sharedSerializedKey = _sharedKeys == null
           ? null
           : serializedKeys.FirstOrDefault(x => _sharedKeys.Any(y => y.Id == GetKeyHandle(x)));
@@ -181,7 +181,7 @@
           var sharedKey = _sharedKeys.FirstOrDefault(x => x.Id == handle);
           if (sharedKey != null)
           {
-            _masterKey = Crypto.DecryptKey(sharedKey.Key.FromBase64(), _masterKey);
+            _masterKey = Crypto.DecryptKey(sharedKey.Key.FromBase64(), _masterKey!);
             if (Type == NodeType.Directory)
             {
               SharedKey = _masterKey;
@@ -199,13 +199,13 @@
           return;
         }
 
-        FullKey = Crypto.DecryptKey(encryptedKey, _masterKey);
+        FullKey = Crypto.DecryptKey(encryptedKey, _masterKey!);
 
         if (SharedKey == null && sharedSerializedKey != null)
         {
           // Node of the user which is also shared
-          var sharedKey = _sharedKeys.First(x => x.Id == GetKeyHandle(sharedSerializedKey));
-          SharedKey = Type == NodeType.Directory ? Crypto.DecryptKey(sharedKey.Key.FromBase64(), _masterKey) : FullKey;
+          var sharedKey = _sharedKeys!.First(x => x.Id == GetKeyHandle(sharedSerializedKey));
+          SharedKey = Type == NodeType.Directory ? Crypto.DecryptKey(sharedKey.Key.FromBase64(), _masterKey!) : FullKey;
         }
 
         if (Type == NodeType.File)
@@ -221,7 +221,7 @@
           Key = FullKey;
         }
 
-        Attributes = Crypto.DecryptAttributes(SerializedAttributes.FromBase64(), Key);
+        Attributes = Crypto.DecryptAttributes(SerializedAttributes!.FromBase64(), Key);
         FileAttributes = DeserializeFileAttributes(SerializedFileAttributes);
       }
     }
@@ -230,7 +230,7 @@
 
     #region Equality
 
-    public bool Equals(INode other)
+    public bool Equals(INode? other)
     {
       return other != null && Id == other.Id;
     }
@@ -240,14 +240,14 @@
       return Id.GetHashCode();
     }
 
-    public override bool Equals(object obj)
+    public override bool Equals(object? obj)
     {
       return Equals(obj as INode);
     }
 
     #endregion
 
-    private static IFileAttribute[] DeserializeFileAttributes(string serializedFileAttributes)
+    private static IFileAttribute[] DeserializeFileAttributes(string? serializedFileAttributes)
     {
       if (serializedFileAttributes == null)
       {
@@ -273,15 +273,15 @@
   {
     private readonly Node _node;
 
-    internal PublicNode(Node node, string shareId)
+    internal PublicNode(Node node, string? shareId)
     {
       _node = node;
       ShareId = shareId;
     }
 
-    public string ShareId { get; }
+    public string? ShareId { get; }
 
-    public bool Equals(INode other)
+    public bool Equals(INode? other)
     {
       return _node.Equals(other) && ShareId == (other as PublicNode)?.ShareId;
     }
@@ -289,22 +289,22 @@
     #region Forward
 
     public long Size => _node.Size;
-    public string Name => _node.Name;
+    public string? Name => _node.Name;
     public DateTime? ModificationDate => _node.ModificationDate;
-    public string Fingerprint => _node.Fingerprint;
+    public string? Fingerprint => _node.Fingerprint;
     public string Id => _node.Id;
-    public string ParentId => IsShareRoot ? null : _node.ParentId;
-    public string Owner => _node.Owner;
+    public string? ParentId => IsShareRoot ? null : _node.ParentId;
+    public string? Owner => _node.Owner;
     public NodeType Type => IsShareRoot && _node.Type == NodeType.Directory ? NodeType.Root : _node.Type;
     public DateTime? CreationDate => _node.CreationDate;
 
-    public byte[] Key => _node.Key;
-    public byte[] SharedKey => _node.SharedKey;
-    public byte[] Iv => _node.Iv;
-    public byte[] MetaMac => _node.MetaMac;
-    public byte[] FullKey => _node.FullKey;
+    public byte[]? Key => _node.Key;
+    public byte[]? SharedKey => _node.SharedKey;
+    public byte[]? Iv => _node.Iv;
+    public byte[]? MetaMac => _node.MetaMac;
+    public byte[]? FullKey => _node.FullKey;
 
-    public IFileAttribute[] FileAttributes => _node.FileAttributes;
+    public IFileAttribute[]? FileAttributes => _node.FileAttributes;
 
     #endregion
 

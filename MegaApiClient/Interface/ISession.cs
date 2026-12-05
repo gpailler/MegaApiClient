@@ -5,11 +5,11 @@
 
   public interface ISession
   {
-    string Client { get; }
+    string? Client { get; }
 
-    IPAddress IpAddress { get; }
+    IPAddress? IpAddress { get; }
 
-    string Country { get; }
+    string? Country { get; }
 
     DateTime LoginTime { get; }
 
@@ -17,7 +17,7 @@
 
     SessionStatus Status { get; }
 
-    string SessionId { get; }
+    string? SessionId { get; }
   }
 
   [Flags]

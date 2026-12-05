@@ -8,8 +8,8 @@
   {
     private readonly Options _options;
     private readonly IWebClient _webClient;
-    private string _sessionId;
-    private byte[] _masterKey;
+    private string? _sessionId;
+    private byte[]? _masterKey;
     private bool _authenticatedLogin;
 
     /// <summary>
@@ -46,7 +46,7 @@
       _webClient.BufferSize = options.BufferSize;
     }
 
-    public event EventHandler<ApiRequestFailedEventArgs> ApiRequestFailed;
+    public event EventHandler<ApiRequestFailedEventArgs>? ApiRequestFailed;
 
     public bool IsLoggedIn => _sessionId != null;
 
@@ -69,7 +69,7 @@
     public class AuthInfos
     {
       [JsonConstructor]
-      public AuthInfos(string email, string hash, byte[] passwordAesKey, string mfaKey = null)
+      public AuthInfos(string email, string hash, byte[] passwordAesKey, string? mfaKey = null)
       {
         Email = email;
         Hash = hash;
@@ -83,7 +83,7 @@
 
       public byte[] PasswordAesKey { get; }
 
-      public string MFAKey { get; }
+      public string? MFAKey { get; }
     }
 
     public class LogonSessionToken : IEquatable<LogonSessionToken>
@@ -99,7 +99,7 @@
         MasterKey = masterKey;
       }
 
-      public bool Equals(LogonSessionToken other)
+      public bool Equals(LogonSessionToken? other)
       {
         if (other == null)
         {

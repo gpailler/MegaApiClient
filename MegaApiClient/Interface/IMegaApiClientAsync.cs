@@ -8,7 +8,7 @@
 
   public partial interface IMegaApiClient
   {
-    Task<MegaApiClient.LogonSessionToken> LoginAsync(string email, string password, string mfaKey = null);
+    Task<MegaApiClient.LogonSessionToken> LoginAsync(string email, string password, string? mfaKey = null);
 
     Task<MegaApiClient.LogonSessionToken> LoginAsync(MegaApiClient.AuthInfos authInfos);
 
@@ -40,17 +40,17 @@
 
     Task<Uri> GetDownloadLinkAsync(INode node);
 
-    Task<Stream> DownloadAsync(INode node, IProgress<double> progress = null, CancellationToken? cancellationToken = null);
+    Task<Stream> DownloadAsync(INode node, IProgress<double>? progress = null, CancellationToken? cancellationToken = null);
 
-    Task<Stream> DownloadAsync(Uri uri, IProgress<double> progress = null, CancellationToken? cancellationToken = null);
+    Task<Stream> DownloadAsync(Uri uri, IProgress<double>? progress = null, CancellationToken? cancellationToken = null);
 
-    Task DownloadFileAsync(INode node, string outputFile, IProgress<double> progress = null, CancellationToken? cancellationToken = null);
+    Task DownloadFileAsync(INode node, string outputFile, IProgress<double>? progress = null, CancellationToken? cancellationToken = null);
 
-    Task DownloadFileAsync(Uri uri, string outputFile, IProgress<double> progress = null, CancellationToken? cancellationToken = null);
+    Task DownloadFileAsync(Uri uri, string outputFile, IProgress<double>? progress = null, CancellationToken? cancellationToken = null);
 
-    Task<INode> UploadAsync(Stream stream, string name, INode parent, IProgress<double> progress = null, DateTime? modificationDate = null, CancellationToken? cancellationToken = null);
+    Task<INode> UploadAsync(Stream stream, string name, INode parent, IProgress<double>? progress = null, DateTime? modificationDate = null, CancellationToken? cancellationToken = null);
 
-    Task<INode> UploadFileAsync(string filename, INode parent, IProgress<double> progress = null, CancellationToken? cancellationToken = null);
+    Task<INode> UploadFileAsync(string filename, INode parent, IProgress<double>? progress = null, CancellationToken? cancellationToken = null);
 
     Task<INode> GetNodeFromLinkAsync(Uri uri);
 
@@ -58,8 +58,8 @@
 
     Task<MegaApiClient.AuthInfos> GenerateAuthInfosAsync(string email, string password);
 
-    Task<MegaApiClient.AuthInfos> GenerateAuthInfosAsync(string email, string password, string mfaKey);
+    Task<MegaApiClient.AuthInfos> GenerateAuthInfosAsync(string email, string password, string? mfaKey);
 
-    Task<Stream> DownloadFileAttributeAsync(INode node, FileAttributeType fileAttributeType, CancellationToken? cancellationToken = null);
+    Task<Stream?> DownloadFileAttributeAsync(INode node, FileAttributeType fileAttributeType, CancellationToken? cancellationToken = null);
   }
 }

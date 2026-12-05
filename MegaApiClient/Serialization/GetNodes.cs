@@ -7,7 +7,7 @@
 
   internal class GetNodesRequest : RequestBase
   {
-    public GetNodesRequest(string shareId = null)
+    public GetNodesRequest(string? shareId = null)
       : base("f")
     {
       C = 1;
@@ -34,10 +34,10 @@
   internal class GetNodesResponseData
   {
     [JsonPropertyName("f")]
-    public NodeData[] Nodes { get; set; }
+    public NodeData[]? Nodes { get; set; }
 
     [JsonPropertyName("ok")]
-    public List<SharedKey> SharedKeys { get; set; }
+    public List<SharedKey>? SharedKeys { get; set; }
   }
 
   internal class GetNodesResponse
@@ -46,7 +46,7 @@
     /// <param name="masterKey">Master key of the account, or key of the folder link</param>
     /// <param name="additionalSharedKeys">Share keys not returned with the nodes (or null)</param>
     /// <param name="folderLink">The nodes are those of a folder link</param>
-    public GetNodesResponse(GetNodesResponseData data, byte[] masterKey, IEnumerable<SharedKey> additionalSharedKeys = null, bool folderLink = false)
+    public GetNodesResponse(GetNodesResponseData data, byte[] masterKey, IEnumerable<SharedKey>? additionalSharedKeys = null, bool folderLink = false)
     {
       var sharedKeys = data.SharedKeys ?? new List<SharedKey>();
       if (additionalSharedKeys != null)
@@ -73,20 +73,20 @@
 
     public List<SharedKey> SharedKeys { get; }
 
-    public static GetNodesResponse Deserialize(string json, byte[] masterKey, IEnumerable<SharedKey> additionalSharedKeys = null, bool folderLink = false)
+    public static GetNodesResponse Deserialize(string json, byte[] masterKey, IEnumerable<SharedKey>? additionalSharedKeys = null, bool folderLink = false)
     {
       var data = JsonSerializer.Deserialize(json, MegaJsonContext.Instance.GetNodesResponseData);
 
-      return new GetNodesResponse(data, masterKey, additionalSharedKeys, folderLink);
+      return new GetNodesResponse(data!, masterKey, additionalSharedKeys, folderLink);
     }
 
     /// <summary>
     /// The keys of the nodes of a folder link are encrypted with the key of the link
     /// and identified by the id of the shared folder (the only node without parent)
     /// </summary>
-    private static string GetRootNodeId(NodeData[] nodes)
+    private static string? GetRootNodeId(NodeData[] nodes)
     {
-      var ids = new HashSet<string>(nodes.Select(x => x.Id));
+      var ids = new HashSet<string?>(nodes.Select(x => x.Id));
 
       return nodes.FirstOrDefault(x => !ids.Contains(x.ParentId))?.Id;
     }

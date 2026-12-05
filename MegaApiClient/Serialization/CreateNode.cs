@@ -36,7 +36,7 @@
     public string ParentId { get; set; }
 
     [JsonPropertyName("cr")]
-    public ShareData Share { get; set; }
+    public ShareData? Share { get; set; }
 
     [JsonPropertyName("n")]
     public CreateNodeRequestData[] Nodes { get; set; }
@@ -54,16 +54,16 @@
     internal class CreateNodeRequestData
     {
       [JsonPropertyName("h")]
-      public string CompletionHandle { get; set; }
+      public string CompletionHandle { get; set; } = null!;
 
       [JsonPropertyName("t")]
       public NodeType Type { get; set; }
 
       [JsonPropertyName("a")]
-      public string Attributes { get; set; }
+      public string Attributes { get; set; } = null!;
 
       [JsonPropertyName("k")]
-      public string Key { get; set; }
+      public string Key { get; set; } = null!;
     }
   }
 }

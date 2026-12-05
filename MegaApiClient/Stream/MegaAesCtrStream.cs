@@ -39,7 +39,7 @@
   {
     private readonly byte[] _expectedMetaMac;
 
-    public MegaAesCtrStreamDecrypter(Stream stream, long streamLength, byte[] fileKey, byte[] iv, byte[] expectedMetaMac)
+    public MegaAesCtrStreamDecrypter(Stream stream, long streamLength, byte[]? fileKey, byte[]? iv, byte[]? expectedMetaMac)
       : base(stream, streamLength, Mode.Decrypt, fileKey, iv)
     {
       if (expectedMetaMac == null || expectedMetaMac.Length != 8)
@@ -79,7 +79,7 @@
     private byte[] _currentChunkMac = new byte[16];
     private byte[] _fileMac = new byte[16];
 
-    protected MegaAesCtrStream(Stream stream, long streamLength, Mode mode, byte[] fileKey, byte[] iv)
+    protected MegaAesCtrStream(Stream stream, long streamLength, Mode mode, byte[]? fileKey, byte[]? iv)
     {
       if (fileKey == null || fileKey.Length != 16)
       {

@@ -22,7 +22,7 @@
     public Options(
       string applicationKey = DefaultApplicationKey,
       bool synchronizeApiRequests = DefaultSynchronizeApiRequests,
-      ComputeApiRequestRetryWaitDelayDelegate computeApiRequestRetryWaitDelay = null,
+      ComputeApiRequestRetryWaitDelayDelegate? computeApiRequestRetryWaitDelay = null,
       int bufferSize = DefaultBufferSize,
       int chunksPackSize = DefaultChunksPackSize
       ,

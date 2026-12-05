@@ -8,34 +8,34 @@
 
     NodeType Type { get; }
 
-    string Name { get; }
+    string? Name { get; }
 
     long Size { get; }
 
     DateTime? ModificationDate { get; }
 
-    string Fingerprint { get; }
+    string? Fingerprint { get; }
 
-    string ParentId { get; }
+    string? ParentId { get; }
 
     DateTime? CreationDate { get; }
 
-    string Owner { get; }
+    string? Owner { get; }
 
-    IFileAttribute[] FileAttributes { get; }
+    IFileAttribute[]? FileAttributes { get; }
   }
 
   internal interface INodeCrypto
   {
-    byte[] Key { get; }
+    byte[]? Key { get; }
 
-    byte[] SharedKey { get; }
+    byte[]? SharedKey { get; }
 
-    byte[] Iv { get; }
+    byte[]? Iv { get; }
 
-    byte[] MetaMac { get; }
+    byte[]? MetaMac { get; }
 
-    byte[] FullKey { get; }
+    byte[]? FullKey { get; }
   }
 
   public interface IFileAttribute

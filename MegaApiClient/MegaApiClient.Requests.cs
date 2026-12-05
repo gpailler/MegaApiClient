@@ -13,8 +13,8 @@
   {
     private static readonly Uri s_baseApiUri = new Uri("https://g.api.mega.co.nz/cs");
     private readonly SemaphoreSlim _apiRequestSemaphore = new SemaphoreSlim(1, 1);
-    private readonly AsyncLocal<object> _apiRequestFailedFlow = new AsyncLocal<object>();
-    private volatile object _apiRequestFailedHandlers;
+    private readonly AsyncLocal<object?> _apiRequestFailedFlow = new AsyncLocal<object?>();
+    private volatile object? _apiRequestFailedHandlers;
     private uint _sequenceIndex = (uint)(uint.MaxValue * new Random().NextDouble());
 
     private Task<string> RequestAsync(RequestBase request, CancellationToken cancellationToken = default)
@@ -50,10 +50,10 @@
       // Mega expects an array of requests
       var dataRequest = "[" + JsonSerializer.Serialize(request, request.GetType(), MegaJsonContext.Instance) + "]";
       var uri = GenerateUrl(request.QueryArguments);
-      string data = null;
+      string? data = null;
       var attempt = 0;
       var apiCode = ApiResultCode.Ok;
-      string hashcash = null;
+      string? hashcash = null;
       var hashcashAttempts = 0;
       while (_options.ComputeApiRequestRetryWaitDelay(++attempt, out var retryDelay))
       {
@@ -77,7 +77,7 @@
               throw new ApiException(apiCode);
             }
 
-            hashcash = GenerateHashcashToken(challenge);
+            hashcash = GenerateHashcashToken(challenge!);
             attempt = 0;
             apiCode = ApiResultCode.Ok;
             continue;
@@ -106,8 +106,8 @@
       }
 
       return (typeof(TResponse) == typeof(string))
-        ? data as TResponse
-        : (TResponse)JsonSerializer.Deserialize(data, typeof(TResponse), MegaJsonContext.Instance);
+        ? (data as TResponse)!
+        : (TResponse)JsonSerializer.Deserialize(data!, typeof(TResponse), MegaJsonContext.Instance)!;
     }
 
     private void OnApiRequestFailed(ApiRequestFailedEventArgs e)
@@ -142,7 +142,7 @@
     /// <param name="responseCode">The code returned by Mega, or null when a response is returned instead</param>
     /// <param name="hashcashChallenge">The challenge to solve when the code is <see cref="ApiResultCode.HashcashRequired" /></param>
     /// <returns>The serialized response of the request</returns>
-    private static string ParseResponse(string dataResult, out ApiResultCode? responseCode, out string hashcashChallenge)
+    private static string? ParseResponse(string dataResult, out ApiResultCode? responseCode, out string? hashcashChallenge)
     {
       responseCode = ApiResultCode.RequestFailedRetry;
       hashcashChallenge = null;
@@ -193,7 +193,7 @@
 
       if (!string.IsNullOrEmpty(_sessionId))
       {
-        query["sid"] = _sessionId;
+        query["sid"] = _sessionId!;
       }
 
       var builder = new UriBuilder(s_baseApiUri);

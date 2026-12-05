@@ -4,17 +4,17 @@
 
   public class ApiRequestFailedEventArgs : EventArgs
   {
-    public ApiRequestFailedEventArgs(Uri url, int attemptNum, TimeSpan retryDelay, ApiResultCode apiResult, string responseJson)
+    public ApiRequestFailedEventArgs(Uri? url, int attemptNum, TimeSpan retryDelay, ApiResultCode apiResult, string? responseJson)
       : this(url, attemptNum, retryDelay, apiResult, responseJson, null)
     {
     }
 
-    public ApiRequestFailedEventArgs(Uri url, int attemptNum, TimeSpan retryDelay, ApiResultCode apiResult, Exception exception)
+    public ApiRequestFailedEventArgs(Uri? url, int attemptNum, TimeSpan retryDelay, ApiResultCode apiResult, Exception exception)
       : this(url, attemptNum, retryDelay, apiResult, null, exception)
     {
     }
 
-    private ApiRequestFailedEventArgs(Uri url, int attemptNum, TimeSpan retryDelay, ApiResultCode apiResult, string responseJson, Exception exception)
+    private ApiRequestFailedEventArgs(Uri? url, int attemptNum, TimeSpan retryDelay, ApiResultCode apiResult, string? responseJson, Exception? exception)
     {
       ApiUrl = url;
       AttemptNum = attemptNum;
@@ -24,16 +24,16 @@
       Exception = exception;
     }
 
-    public Uri ApiUrl { get; }
+    public Uri? ApiUrl { get; }
 
     public ApiResultCode ApiResult { get; }
 
-    public string ResponseJson { get; }
+    public string? ResponseJson { get; }
 
     public int AttemptNum { get; }
 
     public TimeSpan RetryDelay { get; }
 
-    public Exception Exception { get; }
+    public Exception? Exception { get; }
   }
 }

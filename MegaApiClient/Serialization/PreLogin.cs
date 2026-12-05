@@ -17,7 +17,7 @@
   internal class PreLoginResponse
   {
     [JsonPropertyName("s")]
-    public string Salt { get; set; }
+    public string? Salt { get; set; }
 
     [JsonPropertyName("v")]
     public int Version { get; set; }

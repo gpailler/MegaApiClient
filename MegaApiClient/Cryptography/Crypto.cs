@@ -129,7 +129,7 @@
       return EncryptAes(dataBytes, nodeKey);
     }
 
-    public static Attributes DecryptAttributes(byte[] attributes, byte[] nodeKey)
+    public static Attributes? DecryptAttributes(byte[] attributes, byte[] nodeKey)
     {
       var decryptedAttributes = DecryptAes(attributes, nodeKey);
 
@@ -158,7 +158,7 @@
     /// <summary>
     /// HKDF-SHA256 key derivation (RFC 5869)
     /// </summary>
-    public static byte[] DeriveKey(byte[] inputKeyMaterial, byte[] salt, byte[] info, int length)
+    public static byte[] DeriveKey(byte[] inputKeyMaterial, byte[]? salt, byte[] info, int length)
     {
 #if NET8_0_OR_GREATER
       return HKDF.DeriveKey(HashAlgorithmName.SHA256, inputKeyMaterial, length, salt, info);

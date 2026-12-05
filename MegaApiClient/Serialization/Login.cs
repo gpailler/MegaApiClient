@@ -4,14 +4,14 @@
 
   internal class LoginRequest : RequestBase
   {
-    public LoginRequest(string userHandle, string passwordHash)
+    public LoginRequest(string userHandle, string? passwordHash)
       : base("us")
     {
       UserHandle = userHandle;
       PasswordHash = passwordHash;
     }
 
-    public LoginRequest(string userHandle, string passwordHash, string mfaKey)
+    public LoginRequest(string userHandle, string passwordHash, string? mfaKey)
       : base("us")
     {
       UserHandle = userHandle;
@@ -23,24 +23,24 @@
     public string UserHandle { get; set; }
 
     [JsonPropertyName("uh")]
-    public string PasswordHash { get; set; }
+    public string? PasswordHash { get; set; }
 
     [JsonPropertyName("mfa")]
-    public string MFAKey { get; set; }
+    public string? MFAKey { get; set; }
   }
 
   internal class LoginResponse
   {
     [JsonPropertyName("csid")]
-    public string SessionId { get; set; }
+    public string? SessionId { get; set; }
 
     [JsonPropertyName("tsid")]
-    public string TemporarySessionId { get; set; }
+    public string? TemporarySessionId { get; set; }
 
     [JsonPropertyName("privk")]
-    public string PrivateKey { get; set; }
+    public string? PrivateKey { get; set; }
 
     [JsonPropertyName("k")]
-    public string MasterKey { get; set; }
+    public string? MasterKey { get; set; }
   }
 }

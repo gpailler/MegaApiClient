@@ -7,7 +7,7 @@
   {
     private readonly Func<ICryptoTransform> _factory;
     private readonly bool _isKnownReusable;
-    private ICryptoTransform _cachedInstance;
+    private ICryptoTransform? _cachedInstance;
 
     public CachedCryptoTransform(Func<ICryptoTransform> factory, bool isKnownReusable)
     {

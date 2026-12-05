@@ -53,7 +53,7 @@ namespace CG.Web.MegaApiClient.Serialization
             LoginTime = array[0].GetInt64().ToDateTime();
             LastSeenTime = array[1].GetInt64().ToDateTime();
             Client = array[2].GetString();
-            IpAddress = IPAddress.Parse(array[3].GetString());
+            IpAddress = IPAddress.Parse(array[3].GetString()!);
             Country = array[4].GetString();
             SessionId = array[6].GetString();
 
@@ -78,11 +78,11 @@ namespace CG.Web.MegaApiClient.Serialization
           }
         }
 
-        public string Client { get; private set; }
+        public string? Client { get; private set; }
 
-        public IPAddress IpAddress { get; private set; }
+        public IPAddress? IpAddress { get; private set; }
 
-        public string Country { get; private set; }
+        public string? Country { get; private set; }
 
         public DateTime LoginTime { get; private set; }
 
@@ -90,7 +90,7 @@ namespace CG.Web.MegaApiClient.Serialization
 
         public SessionStatus Status { get; private set; }
 
-        public string SessionId { get; private set; }
+        public string? SessionId { get; private set; }
       }
     }
   }

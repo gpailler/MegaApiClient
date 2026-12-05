@@ -19,7 +19,7 @@
 
     private readonly HttpClient _httpClient;
 
-    public WebClient(int responseTimeout = DefaultResponseTimeout, ProductInfoHeaderValue userAgent = null)
+    public WebClient(int responseTimeout = DefaultResponseTimeout, ProductInfoHeaderValue? userAgent = null)
     {
       if (responseTimeout == DefaultResponseTimeout && userAgent == null)
       {
@@ -33,7 +33,7 @@
 
     public int BufferSize { get; set; } = Options.DefaultBufferSize;
 
-    public async Task<string> PostRequestJsonAsync(Uri url, string jsonData, string hashcash, CancellationToken cancellationToken)
+    public async Task<string> PostRequestJsonAsync(Uri url, string jsonData, string? hashcash, CancellationToken cancellationToken)
     {
       using (var jsonStream = new MemoryStream(jsonData.ToBytes()))
       {
@@ -66,7 +66,7 @@
       return await ReadAsStreamAsync(response, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<Stream> PostRequestAsync(Uri url, Stream dataStream, string contentType, string hashcash, CancellationToken cancellationToken)
+    private async Task<Stream> PostRequestAsync(Uri url, Stream dataStream, string contentType, string? hashcash, CancellationToken cancellationToken)
     {
       using (var content = new StreamContent(dataStream, BufferSize))
       {
@@ -172,7 +172,7 @@
     private static ProductInfoHeaderValue GenerateUserAgent()
     {
       var assemblyName = typeof(WebClient).GetTypeInfo().Assembly.GetName();
-      return new ProductInfoHeaderValue(assemblyName.Name, assemblyName.Version.ToString(2));
+      return new ProductInfoHeaderValue(assemblyName.Name!, assemblyName.Version!.ToString(2));
     }
   }
 }

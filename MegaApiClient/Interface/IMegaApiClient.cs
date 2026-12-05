@@ -7,7 +7,7 @@
 
   public partial interface IMegaApiClient
   {
-    event EventHandler<ApiRequestFailedEventArgs> ApiRequestFailed;
+    event EventHandler<ApiRequestFailedEventArgs>? ApiRequestFailed;
 
     bool IsLoggedIn { get; }
 
@@ -61,8 +61,8 @@
 
     INode Rename(INode node, string newName);
 
-    MegaApiClient.AuthInfos GenerateAuthInfos(string email, string password, string mfaKey = null);
+    MegaApiClient.AuthInfos GenerateAuthInfos(string email, string password, string? mfaKey = null);
 
-    Stream DownloadFileAttribute(INode node, FileAttributeType fileAttributeType, CancellationToken? cancellationToken = null);
+    Stream? DownloadFileAttribute(INode node, FileAttributeType fileAttributeType, CancellationToken? cancellationToken = null);
   }
 }
