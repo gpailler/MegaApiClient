@@ -28,8 +28,6 @@ jobs:
   build:
     name: Build and Pack ⚙️📦
     runs-on: windows-latest
-    outputs:
-      version: ${{ steps.version.outputs.version }}
     steps:
       - name: Check out repository code
         uses: actions/checkout@v7
@@ -48,12 +46,6 @@ jobs:
 
       - name: Create NuGet package
         run: dotnet pack --configuration ${{ env.CONFIGURATION }} ./MegaApiClient/ --no-restore --no-build --output ./artifacts/
-
-      - name: Get version
-        id: version
-        run: |
-          $version = dotnet msbuild ./MegaApiClient/ -t:MinVer -getProperty:MinVerVersion -p:TargetFramework=netstandard2.0
-          "version=$version" >> $env:GITHUB_OUTPUT
 
       - name: Upload NuGet packages
         uses: actions/upload-artifact@v7
@@ -104,7 +96,6 @@ jobs:
 
   doc:
     name: Documentation 📚
-    needs: [ build ]
     runs-on: windows-latest
     steps:
       - name: Check out repository code
@@ -120,7 +111,7 @@ jobs:
         run: docfx metadata ./docs/docfx.json
 
       - name: Build documentation
-        run: docfx build ./docs/docfx.json --metadata "_appFooter=Copyright © 2013-2026 - Gregoire Pailler - MegaApiClient ${{ needs.build.outputs.version }}"
+        run: docfx build ./docs/docfx.json
 
       - name: Upload Documentation
         uses: actions/upload-pages-artifact@v5
@@ -164,7 +155,9 @@ jobs:
 
   deploy-doc:
     name: Deploy documentation 🚀📚
-    needs: [ deploy-release ]
+    needs: [ doc, deploy-release ]
+    # Deployed with a release, or on demand from the main branch (workflow_dispatch)
+    if: ${{ !cancelled() && needs.doc.result == 'success' && (needs.deploy-release.result == 'success' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')) }}
     runs-on: ubuntu-latest
     permissions:
       pages: write # GitHub Pages deployment
