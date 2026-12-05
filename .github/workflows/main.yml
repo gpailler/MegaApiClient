@@ -116,10 +116,11 @@ jobs:
       - name: Install DocFX
         run: dotnet tool install --global docfx --version 2.82.0
 
+      - name: Generate API metadata
+        run: docfx metadata ./docs/docfx.json
+
       - name: Build documentation
-        run: |
-          docfx metadata ./docs/docfx.json
-          docfx build ./docs/docfx.json --metadata "_appFooter=Copyright © 2013-2026 - Gregoire Pailler - MegaApiClient ${{ needs.build.outputs.version }}"
+        run: docfx build ./docs/docfx.json --metadata "_appFooter=Copyright © 2013-2026 - Gregoire Pailler - MegaApiClient ${{ needs.build.outputs.version }}"
 
       - name: Upload Documentation
         uses: actions/upload-artifact@v7
