@@ -68,7 +68,7 @@ namespace CG.Web.MegaApiClient.Tests
 
     [Theory]
     [JsonInputsData("SharedFile.Id", "FileLink")]
-    [JsonInputsData("SharedFolder.Id", "FolderLink")]
+    [JsonInputsData("SharedFolder.Id", "FolderLink", Skip = "Folder links cannot be created (share keys are stored in the ^!keys attribute), see #230")]
     public void GetDownloadLink_ExistingLinks_Succeeds(string id, string expectedLink)
     {
       var node = GetNode(id);
@@ -77,7 +77,7 @@ namespace CG.Web.MegaApiClient.Tests
       Assert.Equal(expectedLink, link.AbsoluteUri);
     }
 
-    [Fact]
+    [Fact(Skip = "Folder links cannot be created (share keys are stored in the ^!keys attribute), see #230")]
     public void GetDownloadLink_FolderNewLink_Succeeds()
     {
       // Create folders structure with subdirectories and file to ensure
