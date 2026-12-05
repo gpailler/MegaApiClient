@@ -124,11 +124,9 @@ jobs:
         run: docfx build ./docs/docfx.json --metadata "_appFooter=Copyright © 2013-2026 - Gregoire Pailler - MegaApiClient ${{ needs.build.outputs.version }}"
 
       - name: Upload Documentation
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-pages-artifact@v5
         with:
-          name: Documentation
           path: ./docs/_site/
-          if-no-files-found: error
 
   deploy-release:
     name: Deploy release 🚀🌐
@@ -136,7 +134,7 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     permissions:
-      contents: write # GitHub release and gh-pages branch
+      contents: write # GitHub release
       id-token: write # OIDC token for NuGet trusted publishing
     steps:
       - name: Check out repository code
@@ -147,12 +145,6 @@ jobs:
         with:
           name: NuGet packages
           path: ./artifacts/
-
-      - name: Download Documentation
-        uses: actions/download-artifact@v8
-        with:
-          name: Documentation
-          path: ./docs/_site/
 
       # The package is published first: nothing else is published if it fails
       - name: NuGet login (OIDC)
@@ -166,13 +158,22 @@ jobs:
           cd ./artifacts/
           dotnet nuget push *.nupkg --source https://api.nuget.org/v3/index.json --skip-duplicate --api-key ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
 
-      - name: Publish Documentation
-        uses: JamesIves/github-pages-deploy-action@v4
-        with:
-          branch: gh-pages
-          folder: ./docs/_site/
-
       - name: Create Release
         run: gh release create "$GITHUB_REF_NAME" ./artifacts/*.nupkg --draft --verify-tag --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}
+
+  deploy-doc:
+    name: Deploy documentation 🚀📚
+    needs: [ deploy-release ]
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write # GitHub Pages deployment
+      id-token: write # Required by actions/deploy-pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish Documentation
+        id: deployment
+        uses: actions/deploy-pages@v5
