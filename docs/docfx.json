@@ -70,7 +70,7 @@
     "fileMetadataFiles": [],
     "template": [
       "default",
-      "template_analytics"
+      "modern"
     ],
     "postProcessors": [],
     "noLangKeyword": false,
