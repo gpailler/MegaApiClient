@@ -70,12 +70,13 @@ jobs:
     # Tests share a single Mega account and cannot run concurrently
     concurrency:
       group: mega-test-account
-      cancel-in-progress: false
+      queue: max # Pending jobs wait for their turn instead of being cancelled
     steps:
       - name: Check out repository code
         uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0 # Full history is required by MinVer (the version is sent to Mega in the user agent)
           persist-credentials: false
 
       - name: Install .NET SDK
@@ -123,19 +124,17 @@ jobs:
         run: docfx build ./docs/docfx.json --metadata "_appFooter=Copyright © 2013-2026 - Gregoire Pailler - MegaApiClient ${{ needs.build.outputs.version }}"
 
       - name: Upload Documentation
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-pages-artifact@v5
         with:
-          name: Documentation
           path: ./docs/_site/
-          if-no-files-found: error
 
   deploy-release:
     name: Deploy release 🚀🌐
     needs: [ build, test, doc ]
     runs-on: ubuntu-latest
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     permissions:
-      contents: write # GitHub release and gh-pages branch
+      contents: write # GitHub release
       id-token: write # OIDC token for NuGet trusted publishing
     steps:
       - name: Check out repository code
@@ -147,26 +146,7 @@ jobs:
           name: NuGet packages
           path: ./artifacts/
 
-      - name: Download Documentation
-        uses: actions/download-artifact@v8
-        with:
-          name: Documentation
-          path: ./docs/_site/
-
-      - name: Publish Documentation
-        uses: JamesIves/github-pages-deploy-action@v4
-        with:
-          branch: gh-pages
-          folder: ./docs/_site/
-
-      - name: Create Release
-        uses: softprops/action-gh-release@v3
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          files: ./artifacts/*.nupkg
-          draft: true
-
+      # The package is published first: nothing else is published if it fails
       - name: NuGet login (OIDC)
         id: nuget-login
         uses: NuGet/login@v1
@@ -176,4 +156,24 @@ jobs:
       - name: Publish on NuGet
         run: |
           cd ./artifacts/
-          dotnet nuget push *.nupkg --source https://api.nuget.org/v3/index.json --api-key ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
+          dotnet nuget push *.nupkg --source https://api.nuget.org/v3/index.json --skip-duplicate --api-key ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
+
+      - name: Create Release
+        run: gh release create "$GITHUB_REF_NAME" ./artifacts/*.nupkg --draft --verify-tag --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  deploy-doc:
+    name: Deploy documentation 🚀📚
+    needs: [ deploy-release ]
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write # GitHub Pages deployment
+      id-token: write # Required by actions/deploy-pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish Documentation
+        id: deployment
+        uses: actions/deploy-pages@v5

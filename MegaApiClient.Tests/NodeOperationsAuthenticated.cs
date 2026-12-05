@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using System.Threading.Tasks;
 using CG.Web.MegaApiClient.Tests.Context;
 using Xunit;
@@ -114,6 +116,25 @@ namespace CG.Web.MegaApiClient.Tests
       Assert.NotNull(accountInformation);
       Assert.Equal(AuthenticatedTestContext.Inputs.TotalQuota, accountInformation.TotalQuota);
       Assert.Equal(AuthenticatedTestContext.Inputs.SharedFile.Size + AuthenticatedTestContext.Inputs.SharedFileUpSideDown.Size + AuthenticatedTestContext.Inputs.SampleZipFile.Size, accountInformation.UsedQuota);
+    }
+
+    [Fact]
+    public void GetRecoveryKey_Succeeds()
+    {
+      var recoveryKey = Context.Client.GetRecoveryKey();
+
+      using var sha256 = SHA256.Create();
+      var recoveryKeyHash = sha256.ComputeHash(Encoding.UTF8.GetBytes(recoveryKey)).ToBase64();
+      Assert.Equal(AuthenticatedTestContext.Inputs.MasterKeyHash, recoveryKeyHash);
+    }
+
+    [Fact]
+    public void GetSessionsHistory_Succeeds()
+    {
+      var sessionsHistory = Context.Client.GetSessionsHistory();
+
+      Assert.NotNull(sessionsHistory);
+      Assert.Contains(sessionsHistory, x => x.Status == (SessionStatus.Active | SessionStatus.Current));
     }
   }
 }
