@@ -134,7 +134,7 @@ jobs:
     name: Deploy release 🚀🌐
     needs: [ build, test, doc ]
     runs-on: ubuntu-latest
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     permissions:
       contents: write # GitHub release and gh-pages branch
       id-token: write # OIDC token for NuGet trusted publishing
@@ -154,20 +154,7 @@ jobs:
           name: Documentation
           path: ./docs/_site/
 
-      - name: Publish Documentation
-        uses: JamesIves/github-pages-deploy-action@v4
-        with:
-          branch: gh-pages
-          folder: ./docs/_site/
-
-      - name: Create Release
-        uses: softprops/action-gh-release@v3
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          files: ./artifacts/*.nupkg
-          draft: true
-
+      # The package is published first: nothing else is published if it fails
       - name: NuGet login (OIDC)
         id: nuget-login
         uses: NuGet/login@v1
@@ -177,4 +164,15 @@ jobs:
       - name: Publish on NuGet
         run: |
           cd ./artifacts/
-          dotnet nuget push *.nupkg --source https://api.nuget.org/v3/index.json --api-key ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
+          dotnet nuget push *.nupkg --source https://api.nuget.org/v3/index.json --skip-duplicate --api-key ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
+
+      - name: Publish Documentation
+        uses: JamesIves/github-pages-deploy-action@v4
+        with:
+          branch: gh-pages
+          folder: ./docs/_site/
+
+      - name: Create Release
+        run: gh release create "$GITHUB_REF_NAME" ./artifacts/*.nupkg --draft --verify-tag --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
