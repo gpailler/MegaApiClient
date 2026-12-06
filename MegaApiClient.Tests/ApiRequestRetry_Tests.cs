@@ -3,6 +3,7 @@
   using System;
   using System.Threading;
   using System.Threading.Tasks;
+  using CG.Web.MegaApiClient.Compatibility;
   using Moq;
   using Xunit;
 

@@ -4,7 +4,7 @@ uid: migration
 
 # Migrating from 1.x to 2.0
 
-MegaApiClient 2.0 keeps the same features and the same method names as 1.x: most applications only need to be recompiled.
+MegaApiClient 2.0 keeps the same features and the same method names as 1.x: most applications only need a new `using` directive to be recompiled.
 This page lists what changed.
 
 
@@ -22,18 +22,30 @@ The only visible impact is on the <xref:CG.Web.MegaApiClient.MegaApiClient.AuthI
 using System.Text.Json;
 
 // Save the session
-string json = JsonSerializer.Serialize(client.Login("username@domain.com", "passw0rd"));
+string json = JsonSerializer.Serialize(await client.LoginAsync("username@domain.com", "passw0rd"));
 
 // Reuse the session
-client.Login(JsonSerializer.Deserialize<MegaApiClient.LogonSessionToken>(json));
+await client.LoginAsync(JsonSerializer.Deserialize<MegaApiClient.LogonSessionToken>(json));
 ```
 The format of the JSON is unchanged: a session saved with 1.x and Newtonsoft.Json can still be read.
 
 
+### Synchronous methods
+The synchronous methods (`Login`, `GetNodes`, `Download`...) are not members of <xref:CG.Web.MegaApiClient.MegaApiClient> and <xref:CG.Web.MegaApiClient.IMegaApiClient> anymore.
+They are extension methods (see <xref:CG.Web.MegaApiClient.Compatibility.MegaApiClientExtensions>) and the files using them need a new directive:
+```csharp
+using CG.Web.MegaApiClient.Compatibility;
+```
+They block the calling thread until their asynchronous counterpart completes, so the asynchronous methods should be preferred, particularly in applications with a user interface.
+
+As a consequence:
+- a custom implementation of <xref:CG.Web.MegaApiClient.IMegaApiClient> only contains the asynchronous methods
+- the synchronous methods cannot be replaced in a mock of <xref:CG.Web.MegaApiClient.IMegaApiClient> anymore: the asynchronous methods must be set up instead
+- `node.GetFolderSize(client)` needs the same directive
+
+
 ### Asynchronous methods
 The `...Async` methods are now really asynchronous: no thread is blocked while a request, a download or an upload is running.
-
-The synchronous methods (`Login`, `GetNodes`, `Download`...) are still available. They block the calling thread until their asynchronous counterpart completes, so the asynchronous methods should be preferred, particularly in applications with a user interface.
 
 Two details may differ from 1.x:
 - the <xref:CG.Web.MegaApiClient.MegaApiClient.ApiRequestFailed> event can be raised on a thread pool thread

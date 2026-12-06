@@ -3,14 +3,14 @@ uid: faq
 ---
 
 ### How can I download a file into a specific location?
-You can use a stream with the <xref:CG.Web.MegaApiClient.MegaApiClient.Download*> method to control the destination of your download
+You can use a stream with the <xref:CG.Web.MegaApiClient.MegaApiClient.DownloadAsync*> method to control the destination of your download
 ```csharp
 var destination = @"SubFolder\MyFile.jpg";
-using (var stream = client.Download(node))
+using (var stream = await client.DownloadAsync(node))
 {
   using (var fileStream = new FileStream(destination, FileMode.CreateNew))
   {
-    stream.CopyTo(fileStream);
+    await stream.CopyToAsync(fileStream);
   }
 }
 ```
@@ -18,7 +18,7 @@ using (var stream = client.Download(node))
 
 ### How can I retrieve progression during download/upload?
 You have several options:
-- Use async methods like <xref:CG.Web.MegaApiClient.MegaApiClient.DownloadAsync*> / <xref:CG.Web.MegaApiClient.MegaApiClient.UploadAsync*>
+- Use the `progress` parameter of methods like <xref:CG.Web.MegaApiClient.MegaApiClient.DownloadFileAsync*> / <xref:CG.Web.MegaApiClient.MegaApiClient.UploadAsync*>
 
 ```csharp
 async Task Main()
@@ -37,22 +37,22 @@ async Task Main()
 ```
 
 
-- Use the methods <xref:CG.Web.MegaApiClient.MegaApiClient.Download*> / <xref:CG.Web.MegaApiClient.MegaApiClient.Upload*> with a custom stream implementation to retrieve progression
+- Use the methods <xref:CG.Web.MegaApiClient.MegaApiClient.DownloadAsync*> / <xref:CG.Web.MegaApiClient.MegaApiClient.UploadAsync*> with a custom stream implementation to retrieve progression
 
 ```csharp
 // Upload
 using (var fileStream = new FileStream(filepath, FileMode.Open))
 using (var progressionStream = new ProgressionStream(fileStream, x => Console.WriteLine("{0}%", x)))
 {
-  client.Upload(progressionStream, filename, parent);
+  await client.UploadAsync(progressionStream, filename, parent);
 }
 
 // Download
-using (var downloadStream = client.Download(node))
+using (var downloadStream = await client.DownloadAsync(node))
 using (var progressionStream = new ProgressionStream(downloadStream, x => Console.WriteLine("{0}%", x)))
 using (var fileStream = new FileStream(filePath, FileMode.Create))
 {
-  progressionStream.CopyTo(fileStream);
+  await progressionStream.CopyToAsync(fileStream);
 }
 
 public class ProgressionStream : Stream
@@ -125,7 +125,7 @@ public class ProgressionStream : Stream
 
 
 ### How can I control download/upload speed?
-You can use a custom Stream implementation with <xref:CG.Web.MegaApiClient.MegaApiClient.Download*> / <xref:CG.Web.MegaApiClient.MegaApiClient.Upload*> methods.
+You can use a custom Stream implementation with <xref:CG.Web.MegaApiClient.MegaApiClient.DownloadAsync*> / <xref:CG.Web.MegaApiClient.MegaApiClient.UploadAsync*> methods.
 Take a look on [ThrottledStream](https://github.com/duplicati/duplicati/blob/master/Duplicati/Library/Utility/ThrottledStream.cs) implementation from Duplicati project.
 
 
@@ -134,12 +134,14 @@ When creating the MegaApiClient, you can pass a custom configuration class calle
 
 
 ### Should I use the synchronous or the asynchronous methods?
-Each operation is available in both flavors (for example <xref:CG.Web.MegaApiClient.MegaApiClient.GetNodes*> and <xref:CG.Web.MegaApiClient.MegaApiClient.GetNodesAsync*>).
-The asynchronous methods do not block a thread during the network operations and should be preferred. The synchronous methods wait for the asynchronous ones to complete.
+<xref:CG.Web.MegaApiClient.MegaApiClient> only exposes asynchronous methods (for example <xref:CG.Web.MegaApiClient.MegaApiClient.GetNodesAsync*>): they do not block a thread during the network operations.
+
+The synchronous methods of MegaApiClient 1.x (`Login`, `GetNodes`, `Download`...) are extension methods available with `using CG.Web.MegaApiClient.Compatibility;` (see <xref:CG.Web.MegaApiClient.Compatibility.MegaApiClientExtensions>).
+They block the calling thread until the asynchronous ones complete, so the asynchronous methods should be preferred.
 
 
 ### How can I save a session to avoid a full login each time?
-<xref:CG.Web.MegaApiClient.MegaApiClient.Login*> returns a <xref:CG.Web.MegaApiClient.MegaApiClient.LogonSessionToken> that can be serialized with System.Text.Json and reused later.
+<xref:CG.Web.MegaApiClient.MegaApiClient.LoginAsync*> returns a <xref:CG.Web.MegaApiClient.MegaApiClient.LogonSessionToken> that can be serialized with System.Text.Json and reused later.
 ```csharp
 // First run
 MegaApiClient.LogonSessionToken token = await client.LoginAsync("username@domain.com", "passw0rd");

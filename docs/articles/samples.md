@@ -2,7 +2,7 @@
 uid: samples
 ---
 
-The samples use the asynchronous methods. Each of them has a synchronous counterpart (`Login`, `GetNodes`, `DownloadFile`...) with the same behavior.
+The samples use the asynchronous methods. Each of them has a synchronous counterpart (`Login`, `GetNodes`, `DownloadFile`...) with the same behavior, available with `using CG.Web.MegaApiClient.Compatibility;`.
 
 
 ### List all files / folders on your Mega account

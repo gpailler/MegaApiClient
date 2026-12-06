@@ -6,7 +6,7 @@ MegaApiClient is a C# .NET library to access the [MEGA](https://mega.nz) cloud s
 - Browse, create, rename, move and delete files and folders
 - Upload and download files, with progression and cancellation
 - Read and download public file and folder links
-- Synchronous and asynchronous API
+- Asynchronous API (the synchronous methods of 1.x are available in the `CG.Web.MegaApiClient.Compatibility` namespace)
 - Targets .NET Standard 2.0 and .NET 8
 
 ## Getting started

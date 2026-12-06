@@ -1,6 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
+using CG.Web.MegaApiClient.Compatibility;
 using CG.Web.MegaApiClient.Tests.Context;
 using Xunit;
 
@@ -27,25 +29,25 @@ namespace CG.Web.MegaApiClient.Tests
       Context.ClearLogger();
     }
 
-    protected INode GetNode(NodeType nodeType)
+    protected async Task<INode> GetNodeAsync(NodeType nodeType)
     {
-      var node = Context.Client.GetNodes().SingleOrDefault(x => x.Type == nodeType);
+      var node = (await Context.Client.GetNodesAsync()).SingleOrDefault(x => x.Type == nodeType);
       Assert.NotNull(node);
 
       return node;
     }
 
-    protected INode GetNode(string nodeId)
+    protected async Task<INode> GetNodeAsync(string nodeId)
     {
-      var node = Context.Client.GetNodes().Single(x => x.Id == nodeId);
+      var node = (await Context.Client.GetNodesAsync()).Single(x => x.Id == nodeId);
       Assert.NotNull(node);
 
       return node;
     }
 
-    protected INode CreateFolderNode(INode parentNode, string name = "NodeName")
+    protected Task<INode> CreateFolderNodeAsync(INode parentNode, string name = "NodeName")
     {
-      return Context.Client.CreateFolder(name, parentNode);
+      return Context.Client.CreateFolderAsync(name, parentNode);
     }
 
     protected void SanitizeStorage(IEnumerable<string> protectedNodes = null)

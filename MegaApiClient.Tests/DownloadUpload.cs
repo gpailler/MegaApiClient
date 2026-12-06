@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Reflection;
 using CG.Web.MegaApiClient.Tests.Context;
 using Moq;
@@ -31,7 +32,7 @@ namespace CG.Web.MegaApiClient.Tests
     }
 
     [Theory, MemberData(nameof(InvalidUploadStreamParameters))]
-    public void UploadStream_InvalidParameters_Throws(bool hasStream, string name, NodeType? nodeType, Type expectedExceptionType)
+    public async Task UploadStream_InvalidParameters_Throws(bool hasStream, string name, NodeType? nodeType, Type expectedExceptionType)
     {
       var stream = hasStream ? new MemoryStream() : null;
       var parent = nodeType == null
@@ -39,7 +40,7 @@ namespace CG.Web.MegaApiClient.Tests
         : nodeType == NodeType.Directory
           ? Mock.Of<INode>(x => x.Type == NodeType.Directory)
           : Mock.Of<INode>(x => x.Type == NodeType.File);
-      Assert.Throws(expectedExceptionType, () => Context.Client.Upload(stream, name, parent));
+      await Assert.ThrowsAsync(expectedExceptionType, () => Context.Client.UploadAsync(stream, name, parent));
     }
 
     public static IEnumerable<object[]> InvalidUploadStreamParameters
@@ -64,17 +65,17 @@ namespace CG.Web.MegaApiClient.Tests
     [Theory]
     [InlineData(NodeType.Root)]
     [InlineData(NodeType.Trash)]
-    public void UploadStream_DifferentParent_Succeeds(NodeType parentType)
+    public async Task UploadStream_DifferentParent_Succeeds(NodeType parentType)
     {
       var data = new byte[123];
       Random.NextBytes(data);
 
-      var parent = GetNode(parentType);
+      var parent = await GetNodeAsync(parentType);
 
       INode node;
       using (Stream stream = new MemoryStream(data))
       {
-        node = Context.Client.Upload(stream, "test", parent);
+        node = await Context.Client.UploadAsync(stream, "test", parent);
       }
 
       Assert.NotNull(node);
@@ -82,7 +83,7 @@ namespace CG.Web.MegaApiClient.Tests
       Assert.Equal(parent.Id, node.ParentId);
       Assert.Equal("test", node.Name);
       Assert.Equal(data.Length, node.Size);
-      Assert.Single(Context.Client.GetNodes(), x => x.Id == node.Id);
+      Assert.Single(await Context.Client.GetNodesAsync(), x => x.Id == node.Id);
     }
 
     [Theory]
@@ -93,12 +94,12 @@ namespace CG.Web.MegaApiClient.Tests
     [InlineData(200000, 1024 * 1024, 1)]
     [InlineData(2000000, 1024 * 1024, 2)]
     [InlineData(2000000, -1, 1)]
-    public void UploadStream_ValidateContent_Succeeds(int dataSize, int chunksPackSize, int expectedUploadCalls)
+    public async Task UploadStream_ValidateContent_Succeeds(int dataSize, int chunksPackSize, int expectedUploadCalls)
     {
       var uploadedData = new byte[dataSize];
       Random.NextBytes(uploadedData);
 
-      var parent = GetNode(NodeType.Root);
+      var parent = await GetNodeAsync(NodeType.Root);
 
       using Stream stream = new MemoryStream(uploadedData);
       var uploadCalls = 0;
@@ -115,7 +116,7 @@ namespace CG.Web.MegaApiClient.Tests
       try
       {
         ((TestWebClient)Context.WebClient).OnCalled += OnCall;
-        node = Context.Client.Upload(stream, "test", parent);
+        node = await Context.Client.UploadAsync(stream, "test", parent);
       }
       finally
       {
@@ -124,14 +125,14 @@ namespace CG.Web.MegaApiClient.Tests
       }
 
       stream.Position = 0;
-      AreStreamsEquivalent(Context.Client.Download(node), stream);
+      AreStreamsEquivalent(await Context.Client.DownloadAsync(node), stream);
     }
 
     [Theory, MemberData(nameof(DownloadLinkInvalidParameter))]
-    public void DownloadLink_ToStream_InvalidParameter_Throws(string uriString, Type expectedExceptionType)
+    public async Task DownloadLink_ToStream_InvalidParameter_Throws(string uriString, Type expectedExceptionType)
     {
       var uri = uriString == null ? null : new Uri(uriString);
-      Assert.Throws(expectedExceptionType, () => Context.Client.Download(uri));
+      await Assert.ThrowsAsync(expectedExceptionType, () => Context.Client.DownloadAsync(uri));
     }
 
     public static IEnumerable<object[]> DownloadLinkInvalidParameter()
@@ -144,18 +145,18 @@ namespace CG.Web.MegaApiClient.Tests
     }
 
     [Fact]
-    public void DownloadLink_ToStream_Succeeds()
+    public async Task DownloadLink_ToStream_Succeeds()
     {
       const string ExpectedResultFile = "Data/SampleFile.jpg";
 
       using Stream stream = new FileStream(GetAbsoluteFilePath(ExpectedResultFile), FileMode.Open, FileAccess.Read);
-      AreStreamsEquivalent(Context.Client.Download(new Uri(AuthenticatedTestContext.Inputs.FileLink)), stream);
+      AreStreamsEquivalent(await Context.Client.DownloadAsync(new Uri((string)AuthenticatedTestContext.Inputs.FileLink)), stream);
     }
 
     [RetryFact]
-    public void Download_ValidateStream_Succeeds()
+    public async Task Download_ValidateStream_Succeeds()
     {
-      using var stream = Context.Client.Download(new Uri(AuthenticatedTestContext.Inputs.FileLink));
+      using var stream = await Context.Client.DownloadAsync(new Uri((string)AuthenticatedTestContext.Inputs.FileLink));
       Assert.NotNull(stream);
       Assert.Equal(AuthenticatedTestContext.Inputs.SharedFile.Size, stream.Length);
       Assert.True(stream.CanRead);
@@ -166,10 +167,10 @@ namespace CG.Web.MegaApiClient.Tests
     }
 
     [Theory, MemberData(nameof(DownloadLinkToFileInvalidParameter))]
-    public void DownloadLink_ToFile_InvalidParameter_Throws(string uriString, string outFile, Type expectedExceptionType)
+    public async Task DownloadLink_ToFile_InvalidParameter_Throws(string uriString, string outFile, Type expectedExceptionType)
     {
       var uri = uriString == null ? null : new Uri(uriString);
-      Assert.Throws(expectedExceptionType, () => Context.Client.DownloadFile(uri, outFile));
+      await Assert.ThrowsAsync(expectedExceptionType, () => Context.Client.DownloadFileAsync(uri, outFile));
     }
 
     public static IEnumerable<object[]> DownloadLinkToFileInvalidParameter
@@ -193,10 +194,10 @@ namespace CG.Web.MegaApiClient.Tests
     [Theory]
     [JsonInputsDataAttribute(new object[] { "Data/SampleZipFile.zip" }, new[] { "ZipFileLink" })]
     [JsonInputsDataAttribute(new object[] { "Data/SampleFile.jpg" }, new[] { "FileLink" })]
-    public void DownloadLink_ToFile_Succeeds(string resultFile, string uri)
+    public async Task DownloadLink_ToFile_Succeeds(string resultFile, string uri)
     {
       var outFile = GetTempFileName();
-      Context.Client.DownloadFile(new Uri(uri), outFile);
+      await Context.Client.DownloadFileAsync(new Uri(uri), outFile);
 
       Assert.Equal(File.ReadAllBytes(GetAbsoluteFilePath(resultFile)), File.ReadAllBytes(outFile));
     }
@@ -204,35 +205,35 @@ namespace CG.Web.MegaApiClient.Tests
     [Theory]
     [JsonInputsDataAttribute(new object[] { "Data/SampleZipFile.zip" }, new[] { "ZipFileLink" })]
     [JsonInputsDataAttribute(new object[] { "Data/SampleFile.jpg" }, new[] { "FileLink" })]
-    public void GetNodeFromLink_And_Download_ToFile_Succeeds(string resultFile, string uri)
+    public async Task GetNodeFromLink_And_Download_ToFile_Succeeds(string resultFile, string uri)
     {
-      var node = Context.Client.GetNodeFromLink(new Uri(uri));
+      var node = await Context.Client.GetNodeFromLinkAsync(new Uri(uri));
 
       var outFile = GetTempFileName();
-      Context.Client.DownloadFile(node, outFile);
+      await Context.Client.DownloadFileAsync(node, outFile);
 
       Assert.Equal(File.ReadAllBytes(GetAbsoluteFilePath(resultFile)), File.ReadAllBytes(outFile));
     }
 
     [Fact]
-    public void GetNodesFromLink_Download_Succeeds()
+    public async Task GetNodesFromLink_Download_Succeeds()
     {
       const string ExpectedResultFile = "Data/SampleFile.jpg";
-      var nodes = Context.Client.GetNodesFromLink(new Uri(AuthenticatedTestContext.Inputs.FolderLink));
+      var nodes = await Context.Client.GetNodesFromLinkAsync(new Uri((string)AuthenticatedTestContext.Inputs.FolderLink));
       var node = nodes.Single(x => x.Name == "SharedFile.jpg");
 
       using Stream stream = new FileStream(GetAbsoluteFilePath(ExpectedResultFile), FileMode.Open, FileAccess.Read);
-      AreStreamsEquivalent(Context.Client.Download(node), stream);
+      AreStreamsEquivalent(await Context.Client.DownloadAsync(node), stream);
     }
 
     [Theory]
     [JsonInputsDataAttribute("FolderLink")]
-    public void UploadToPublicShare_Throws(string folderLink)
+    public async Task UploadToPublicShare_Throws(string folderLink)
     {
-      var nodes = Context.Client.GetNodesFromLink(new Uri(folderLink));
+      var nodes = await Context.Client.GetNodesFromLinkAsync(new Uri(folderLink));
       var node = Assert.Single(nodes, x => x.Type == NodeType.Root);
 
-      var exception = Assert.Throws<ApiException>(() => Context.Client.Upload(new MemoryStream(16), "test", node));
+      var exception = await Assert.ThrowsAsync<ApiException>(() => Context.Client.UploadAsync(new MemoryStream(16), "test", node));
       Assert.Equal(ApiResultCode.AccessDenied, exception.ApiResultCode);
     }
 

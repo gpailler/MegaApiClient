@@ -7,12 +7,6 @@
 
   public static class NodeExtensions
   {
-    public static long GetFolderSize(this INode node, IMegaApiClient client)
-    {
-      var allNodes = client.GetNodes();
-      return node.GetFolderSize(allNodes);
-    }
-
     public static long GetFolderSize(this INode node, IEnumerable<INode> allNodes)
     {
       if (node.Type == NodeType.File)
