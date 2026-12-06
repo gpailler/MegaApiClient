@@ -11,7 +11,8 @@
     <PackageProjectUrl>https://github.com/gpailler/MegaApiClient</PackageProjectUrl>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
-    <PackageTags>mega;mega.co.nz;mega.nz;netstandard;netcore;mono;xamarin;uwp;cloud-storage</PackageTags>
+    <PackageTags>mega;mega.nz;mega.co.nz;cloud-storage;file-hosting;netstandard;net8</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
     <RepositoryType>git</RepositoryType>
     <RepositoryUrl>https://github.com/gpailler/MegaApiClient</RepositoryUrl>
   </PropertyGroup>
@@ -41,6 +42,11 @@
     <Compile Remove="Cryptography/NetStandard/**" />
   </ItemGroup>
 
+  <!-- Trimming and native AOT analyzers -->
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net8.0'">
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
   <!-- System.Text.Json is part of .NET 8 -->
   <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
     <PackageReference Include="System.Text.Json" Version="10.0.15" />
@@ -49,6 +55,7 @@
   <!-- Version is computed by MinVer from the latest 'v*' git tag -->
   <PropertyGroup>
     <MinVerTagPrefix>v</MinVerTagPrefix>
+    <MinVerMinimumMajorMinor>2.0</MinVerMinimumMajorMinor>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="MinVer" Version="8.0.0">
@@ -61,6 +68,11 @@
       <AssemblyVersion>$(MinVerMajor).$(MinVerMinor).$(MinVerPatch).0</AssemblyVersion>
     </PropertyGroup>
   </Target>
+
+  <!-- Readme displayed on nuget.org -->
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
 
   <!-- Source Link -->
   <PropertyGroup>
