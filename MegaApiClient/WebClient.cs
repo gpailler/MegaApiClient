@@ -87,6 +87,8 @@
             && response.StatusCode == HttpStatusCode.InternalServerError
             && response.ReasonPhrase == "Server Too Busy")
         {
+          response.Dispose();
+
           return new MemoryStream(Encoding.UTF8.GetBytes(((long)ApiResultCode.RequestFailedRetry).ToString()));
         }
 
@@ -99,6 +101,8 @@
             hashcash = value;
             break;
           }
+
+          response.Dispose();
 
           var json = $"[{(long)ApiResultCode.HashcashRequired}, \"{hashcash}\"]";
           return new MemoryStream(Encoding.UTF8.GetBytes(json));
