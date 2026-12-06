@@ -21,18 +21,18 @@ You have several options:
 - Use async methods like <xref:CG.Web.MegaApiClient.MegaApiClient.DownloadAsync*> / <xref:CG.Web.MegaApiClient.MegaApiClient.UploadAsync*>
 
 ```csharp
-async void Main()
+async Task Main()
 {
   var client = new MegaApiClient();
-  client.LoginAnonymous();
+  await client.LoginAnonymousAsync();
 
   Uri fileLink = new Uri("https://mega.nz/#!bkwkHC7D!AWJuto8_fhleAI2WG0RvACtKkL_s9tAtvBXXDUp2bQk");
-  INode node = client.GetNodeFromLink(fileLink);
+  INode node = await client.GetNodeFromLinkAsync(fileLink);
 
   IProgress<double> progressHandler = new Progress<double>(x => Console.WriteLine("{0}%", x));
   await client.DownloadFileAsync(fileLink, node.Name, progressHandler);
 
-  client.Logout();
+  await client.LogoutAsync();
 }
 ```
 
@@ -133,15 +133,43 @@ Take a look on [ThrottledStream](https://github.com/duplicati/duplicati/blob/mas
 When creating the MegaApiClient, you can pass a custom configuration class called <xref:CG.Web.MegaApiClient.Options>.
 
 
-### How can I fix UWP error during login ?
-UWP compiler has some restriction and you can face some unexpected exceptions during login.
-Take a look on [GitHub issue #69](https://github.com/gpailler/MegaApiClient/issues/69#issuecomment-326811805) for details.
+### Should I use the synchronous or the asynchronous methods?
+Each operation is available in both flavors (for example <xref:CG.Web.MegaApiClient.MegaApiClient.GetNodes*> and <xref:CG.Web.MegaApiClient.MegaApiClient.GetNodesAsync*>).
+The asynchronous methods do not block a thread during the network operations and should be preferred. The synchronous methods wait for the asynchronous ones to complete.
+
+
+### How can I save a session to avoid a full login each time?
+<xref:CG.Web.MegaApiClient.MegaApiClient.Login*> returns a <xref:CG.Web.MegaApiClient.MegaApiClient.LogonSessionToken> that can be serialized with System.Text.Json and reused later.
+```csharp
+// First run
+MegaApiClient.LogonSessionToken token = await client.LoginAsync("username@domain.com", "passw0rd");
+File.WriteAllText("session.json", JsonSerializer.Serialize(token));
+
+// Next runs
+var token = JsonSerializer.Deserialize<MegaApiClient.LogonSessionToken>(File.ReadAllText("session.json"));
+await client.LoginAsync(token);
+```
+The token gives a full access to the account: store it as carefully as a password.
+
+In an application published with native AOT or trimming, the token must be serialized with a source generated `JsonSerializerContext` declared by the application:
+```csharp
+[JsonSerializable(typeof(MegaApiClient.LogonSessionToken))]
+internal partial class AppJsonContext : JsonSerializerContext
+{
+}
+
+string json = JsonSerializer.Serialize(token, AppJsonContext.Default.LogonSessionToken);
+```
 
 
 ### How can I use this library when I have a proxy with authentication?
 You can add the following line to specify proxy credentials for the whole application.
 ```csharp
-WebRequest.DefaultWebProxy.Credentials = New NetworkCredentails("Username", "Password")
+// .NET / .NET Core
+HttpClient.DefaultProxy.Credentials = new NetworkCredential("Username", "Password");
+
+// .NET Framework
+WebRequest.DefaultWebProxy.Credentials = new NetworkCredential("Username", "Password");
 ```
 
 
