@@ -39,7 +39,7 @@
       }
     }
 
-    private IEnumerable<INode> GetRecursiveChildren(INode[] nodes, INode parent)
+    private static IEnumerable<INode> GetRecursiveChildren(INode[] nodes, INode parent)
     {
       var parentIds = new Dictionary<string, string?>();
       foreach (var node in nodes)
@@ -82,10 +82,10 @@
     internal class ShareOption
     {
       [JsonPropertyName("r")]
-      public int AccessLevel => 0;
+      public int AccessLevel { get; } = 0;
 
       [JsonPropertyName("u")]
-      public string User => "EXP";
+      public string User { get; } = "EXP";
     }
   }
 }

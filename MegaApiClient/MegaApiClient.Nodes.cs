@@ -318,7 +318,7 @@
       return nodes.First(n => n.Equals(node));
     }
 
-    private void GetPartsFromUri(Uri uri, out string id, out byte[]? iv, out byte[]? metaMac, out byte[] key)
+    private static void GetPartsFromUri(Uri uri, out string id, out byte[]? iv, out byte[]? metaMac, out byte[] key)
     {
       if (!TryGetPartsFromUri(uri, out var uriId, out var decryptedKey, out var isFolder)
           && !TryGetPartsFromLegacyUri(uri, out uriId, out decryptedKey, out isFolder))
@@ -339,7 +339,7 @@
       }
     }
 
-    private bool TryGetPartsFromUri(Uri uri, out string? id, out byte[]? decryptedKey, out bool isFolder)
+    private static bool TryGetPartsFromUri(Uri uri, out string? id, out byte[]? decryptedKey, out bool isFolder)
     {
       var uriRegex = new Regex(@"/(?<type>(file|folder))/(?<id>[^#]+)#(?<key>[^$/]+)");
       var match = uriRegex.Match(uri.PathAndQuery + uri.Fragment);
@@ -359,7 +359,7 @@
       }
     }
 
-    private bool TryGetPartsFromLegacyUri(Uri uri, out string? id, out byte[]? decryptedKey, out bool isFolder)
+    private static bool TryGetPartsFromLegacyUri(Uri uri, out string? id, out byte[]? decryptedKey, out bool isFolder)
     {
       var uriRegex = new Regex(@"#(?<type>F?)!(?<id>[^!]+)!(?<key>[^$!\?]+)");
       var match = uriRegex.Match(uri.Fragment);

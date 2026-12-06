@@ -16,7 +16,7 @@
     }
 
     [JsonPropertyName("g")]
-    public int G => 1;
+    public int G { get; } = 1;
 
     [JsonPropertyName("n")]
     public string Id { get; set; }
@@ -31,7 +31,7 @@
     }
 
     [JsonPropertyName("g")]
-    public int G => 1;
+    public int G { get; } = 1;
 
     [JsonPropertyName("p")]
     public string Id { get; set; }

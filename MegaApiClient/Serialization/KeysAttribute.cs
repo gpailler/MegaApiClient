@@ -10,7 +10,7 @@ namespace CG.Web.MegaApiClient.Serialization
     }
 
     [JsonPropertyName("v")]
-    public int Version => 1;
+    public int Version { get; } = 1;
   }
 
   internal class GetUserDataResponse

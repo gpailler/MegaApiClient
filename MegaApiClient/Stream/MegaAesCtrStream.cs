@@ -310,7 +310,7 @@
       _fileMac = Crypto.EncryptAes(_fileMac, encryptor);
     }
 
-    private IEnumerable<long> GetChunksPositions(long size)
+    private static IEnumerable<long> GetChunksPositions(long size)
     {
       yield return 0;
 

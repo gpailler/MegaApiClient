@@ -71,7 +71,7 @@
       }
     }
 
-    private uint[] ComputeCrc(Stream stream)
+    private static uint[] ComputeCrc(Stream stream)
     {
       // From https://github.com/meganz/sdk/blob/d4b462efc702a9c645e90c202b57e14da3de3501/src/filefingerprint.cpp
 

@@ -12,13 +12,13 @@
     }
 
     [JsonPropertyName("strg")]
-    public int Storage => 1;
+    public int Storage { get; } = 1;
 
     [JsonPropertyName("xfer")]
-    public int Transfer => 0;
+    public int Transfer { get; } = 0;
 
     [JsonPropertyName("pro")]
-    public int AccountType => 0;
+    public int AccountType { get; } = 0;
   }
 
   internal class AccountInformationResponse : IAccountInformation

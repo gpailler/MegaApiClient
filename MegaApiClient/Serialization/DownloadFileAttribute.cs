@@ -11,10 +11,10 @@
     }
 
     [JsonPropertyName("ssl")]
-    public int Ssl => 2;
+    public int Ssl { get; } = 2;
 
     [JsonPropertyName("r")]
-    public int R => 1;
+    public int R { get; } = 1;
 
     [JsonPropertyName("fah")]
     public string Id { get; set; }

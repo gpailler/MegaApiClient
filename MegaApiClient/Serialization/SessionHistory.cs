@@ -16,7 +16,7 @@ namespace CG.Web.MegaApiClient.Serialization
     }
 
     [JsonPropertyName("x")]
-    public int LoadSessionIds => 1;
+    public int LoadSessionIds { get; } = 1;
   }
 
   [JsonConverter(typeof(SessionHistoryConverter))]
