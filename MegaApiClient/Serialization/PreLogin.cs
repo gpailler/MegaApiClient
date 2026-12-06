@@ -1,6 +1,6 @@
 ﻿namespace CG.Web.MegaApiClient.Serialization
 {
-  using Newtonsoft.Json;
+  using System.Text.Json.Serialization;
 
   internal class PreLoginRequest : RequestBase
   {
@@ -10,16 +10,16 @@
       UserHandle = userHandle;
     }
 
-    [JsonProperty("user")]
-    public string UserHandle { get; private set; }
+    [JsonPropertyName("user")]
+    public string UserHandle { get; set; }
   }
 
   internal class PreLoginResponse
   {
-    [JsonProperty("s")]
-    public string Salt { get; private set; }
+    [JsonPropertyName("s")]
+    public string? Salt { get; set; }
 
-    [JsonProperty("v")]
-    public int Version { get; private set; }
+    [JsonPropertyName("v")]
+    public int Version { get; set; }
   }
 }

@@ -1,6 +1,6 @@
 ﻿namespace CG.Web.MegaApiClient.Serialization
 {
-  using Newtonsoft.Json;
+  using System.Text.Json.Serialization;
 
   internal class UploadUrlRequest : RequestBase
   {
@@ -10,13 +10,13 @@
       Size = fileSize;
     }
 
-    [JsonProperty("s")]
-    public long Size { get; private set; }
+    [JsonPropertyName("s")]
+    public long Size { get; set; }
   }
 
   internal class UploadUrlResponse
   {
-    [JsonProperty("p")]
-    public string Url { get; private set; }
+    [JsonPropertyName("p")]
+    public string Url { get; set; } = null!;
   }
 }

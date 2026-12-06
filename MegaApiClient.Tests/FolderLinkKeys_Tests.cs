@@ -3,7 +3,6 @@ namespace CG.Web.MegaApiClient.Tests
   using System.Linq;
   using CG.Web.MegaApiClient.Cryptography;
   using CG.Web.MegaApiClient.Serialization;
-  using Newtonsoft.Json;
   using Xunit;
 
   public class FolderLinkKeysTests
@@ -21,7 +20,7 @@ namespace CG.Web.MegaApiClient.Tests
       var otherKey = Crypto.CreateAesKey().Concat(Crypto.CreateAesKey()).ToArray().ToBase64();
       var json = $"{{\"f\":[{GetNodeJson(RootId, "parentId", "Root", linkKey, keyFormat, otherKey)},{GetNodeJson("childId0", RootId, "Child", linkKey, keyFormat, otherKey)}]}}";
 
-      var response = JsonConvert.DeserializeObject<GetNodesResponse>(json, new GetNodesResponseConverter(linkKey, folderLink: true));
+      var response = GetNodesResponse.Deserialize(json, linkKey, folderLink: true);
 
       Assert.Equal(new[] { "Root", "Child" }, response.Nodes.Select(x => x.Name));
     }
@@ -37,7 +36,7 @@ namespace CG.Web.MegaApiClient.Tests
       var otherKey = Crypto.CreateAesKey().Concat(Crypto.CreateAesKey()).ToArray().ToBase64();
       var json = $"{{\"f\":[{GetNodeJson(RootId, "parentId", "Root", linkKey, keyFormat, otherKey)},{GetNodeJson("childId0", RootId, "Child", linkKey, keyFormat, otherKey)}]}}";
 
-      var response = JsonConvert.DeserializeObject<GetNodesResponse>(json, new GetNodesResponseConverter(linkKey, folderLink: true));
+      var response = GetNodesResponse.Deserialize(json, linkKey, folderLink: true);
       var nodes = response.Nodes.Select(x => new PublicNode(x, "shareId")).ToArray();
 
       Assert.Equal(new[] { NodeType.Root, NodeType.Directory }, nodes.Select(x => x.Type));

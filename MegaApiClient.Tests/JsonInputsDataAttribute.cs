@@ -6,21 +6,20 @@
   using System.Reflection;
   using System.Threading.Tasks;
   using Context;
-  using Newtonsoft.Json.Linq;
   using Xunit;
   using Xunit.Sdk;
   using Xunit.v3;
 
   public class JsonInputsDataAttribute : DataAttribute
   {
-    private static readonly JObject s_jsonData;
+    private static readonly object s_jsonData;
 
     private readonly string[] _jsonPropertyNames;
     private readonly object[] _constantArguments;
 
     static JsonInputsDataAttribute()
     {
-      s_jsonData = JObject.Parse(AuthenticatedTestContext.InputsJson);
+      s_jsonData = JsonInputs.Parse(AuthenticatedTestContext.InputsJson);
     }
 
     public JsonInputsDataAttribute(string jsonPropertyName)
@@ -53,18 +52,17 @@
 
     private static object GetValue(string jsonPropertyName)
     {
-      JToken token = s_jsonData;
+      var value = s_jsonData;
       var parts = jsonPropertyName.Split('.');
       foreach (var part in parts)
       {
-        token = token[part];
-        if (token == null)
+        if (!(value is IDictionary<string, object> properties) || !properties.TryGetValue(part, out value) || value == null)
         {
           throw new ArgumentException($"Property '{jsonPropertyName}' not found in JSON file.");
         }
       }
 
-      return token.ToObject<object>();
+      return value;
     }
   }
 }

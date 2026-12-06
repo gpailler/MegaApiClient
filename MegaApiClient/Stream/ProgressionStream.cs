@@ -1,21 +1,26 @@
-﻿#if !NET40
-namespace CG.Web.MegaApiClient
+﻿namespace CG.Web.MegaApiClient
 {
   using System.IO;
   using System;
+  using System.Threading;
+  using System.Threading.Tasks;
 
   internal class ProgressionStream : Stream
   {
     private readonly Stream _baseStream;
-    private readonly IProgress<double> _progress;
+    private readonly IProgress<double>? _progress;
     private readonly long _reportProgressChunkSize;
+    private readonly bool _leaveOpen;
 
     private long _chunkSize;
+    private bool _isCompleted;
+    private bool _isAborted;
 
-    public ProgressionStream(Stream baseStream, IProgress<double> progress, long reportProgressChunkSize)
+    public ProgressionStream(Stream baseStream, IProgress<double>? progress, long reportProgressChunkSize, bool leaveOpen = true)
     {
       _baseStream = baseStream;
-      _progress = progress ?? new Progress<double>();
+      _leaveOpen = leaveOpen;
+      _progress = progress;
       _reportProgressChunkSize = reportProgressChunkSize;
     }
 
@@ -27,6 +32,22 @@ namespace CG.Web.MegaApiClient
       return bytesRead;
     }
 
+    public override async Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+    {
+      var bytesRead = await _baseStream.ReadAsync(buffer, offset, count, cancellationToken).ConfigureAwait(false);
+      ReportProgress(bytesRead);
+
+      return bytesRead;
+    }
+
+    /// <summary>
+    /// The operation reading the stream failed: the end of the progression is not reported
+    /// </summary>
+    public void Abort()
+    {
+      _isAborted = true;
+    }
+
     public override void Write(byte[] buffer, int offset, int count)
     {
       _baseStream.Write(buffer, offset, count);
@@ -35,11 +56,15 @@ namespace CG.Web.MegaApiClient
     protected override void Dispose(bool disposing)
     {
       base.Dispose(disposing);
-
-      // Report 100% progress only if it was not already sent
-      if (_chunkSize != 0)
+      if (disposing && !_leaveOpen)
       {
-        _progress.Report(100);
+        _baseStream.Dispose();
+      }
+
+      // Report 100% progress only if it was not already sent and if the stream was read to the end
+      if (_chunkSize != 0 && _isCompleted && !_isAborted)
+      {
+        _progress?.Report(100);
       }
     }
 
@@ -78,13 +103,17 @@ namespace CG.Web.MegaApiClient
 
     private void ReportProgress(int count)
     {
+      var position = Position;
+      var length = Length;
+      _isCompleted = position >= length;
+
+      // The end of the progression is reported when the stream is disposed
       _chunkSize += count;
-      if (_chunkSize >= _reportProgressChunkSize)
+      if (_chunkSize >= _reportProgressChunkSize && !_isCompleted)
       {
         _chunkSize = 0;
-        _progress.Report(Position / (double)Length * 100);
+        _progress?.Report(position / (double)length * 100);
       }
     }
   }
 }
-#endif

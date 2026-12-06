@@ -1,6 +1,6 @@
 ﻿namespace CG.Web.MegaApiClient.Serialization
 {
-  using Newtonsoft.Json;
+  using System.Text.Json.Serialization;
 
   internal class DeleteRequest : RequestBase
   {
@@ -10,7 +10,7 @@
       Node = node.Id;
     }
 
-    [JsonProperty("n")]
-    public string Node { get; private set; }
+    [JsonPropertyName("n")]
+    public string Node { get; set; }
   }
 }

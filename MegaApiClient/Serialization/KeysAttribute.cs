@@ -1,6 +1,6 @@
 namespace CG.Web.MegaApiClient.Serialization
 {
-  using Newtonsoft.Json;
+  using System.Text.Json.Serialization;
 
   internal class GetUserDataRequest : RequestBase
   {
@@ -9,40 +9,40 @@ namespace CG.Web.MegaApiClient.Serialization
     {
     }
 
-    [JsonProperty("v")]
-    public int Version => 1;
+    [JsonPropertyName("v")]
+    public int Version { get; } = 1;
   }
 
   internal class GetUserDataResponse
   {
-    [JsonProperty("^!keys")]
-    public VersionedAttribute KeysAttribute { get; private set; }
+    [JsonPropertyName("^!keys")]
+    public VersionedAttribute? KeysAttribute { get; set; }
 
     internal class VersionedAttribute
     {
-      [JsonProperty("av")]
-      public string Value { get; private set; }
+      [JsonPropertyName("av")]
+      public string? Value { get; set; }
 
-      [JsonProperty("v")]
-      public string Version { get; private set; }
+      [JsonPropertyName("v")]
+      public string? Version { get; set; }
     }
   }
 
   internal class UpdateKeysAttributeRequest : RequestBase
   {
-    public UpdateKeysAttributeRequest(string value, string previousVersion)
+    public UpdateKeysAttributeRequest(string value, string? previousVersion)
       : base("upv")
     {
       KeysAttribute = new[] { value, previousVersion };
     }
 
-    [JsonProperty("^!keys")]
-    public string[] KeysAttribute { get; private set; }
+    [JsonPropertyName("^!keys")]
+    public string?[] KeysAttribute { get; set; }
   }
 
   internal class UpdateKeysAttributeResponse
   {
-    [JsonProperty("^!keys")]
-    public string Version { get; private set; }
+    [JsonPropertyName("^!keys")]
+    public string? Version { get; set; }
   }
 }

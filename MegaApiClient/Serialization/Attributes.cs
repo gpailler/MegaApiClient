@@ -2,11 +2,10 @@
 {
   using System;
   using System.IO;
-  using System.Runtime.Serialization;
   using DamienG.Security.Cryptography;
-  using Newtonsoft.Json;
+  using System.Text.Json.Serialization;
 
-  internal class Attributes
+  internal class Attributes : IJsonOnDeserialized
   {
     private const int CrcArrayLength = 4;
     private const int CrcSize = sizeof(uint) * CrcArrayLength;
@@ -15,7 +14,7 @@
     private const uint CryptoPPCRC32Polynomial = 0xEDB88320;
 
     [JsonConstructor]
-    private Attributes()
+    public Attributes()
     {
     }
 
@@ -50,11 +49,12 @@
       }
     }
 
-    [JsonProperty("n")]
-    public string Name { get; set; }
+    [JsonPropertyName("n")]
+    public string? Name { get; set; }
 
-    [JsonProperty("c", DefaultValueHandling = DefaultValueHandling.Ignore)]
-    public string SerializedFingerprint { get; set; }
+    [JsonPropertyName("c")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? SerializedFingerprint { get; set; }
 
     [JsonIgnore]
     public DateTime? ModificationDate
@@ -62,8 +62,7 @@
       get; private set;
     }
 
-    [OnDeserialized]
-    public void OnDeserialized(StreamingContext context)
+    public void OnDeserialized()
     {
       if (SerializedFingerprint != null)
       {
@@ -72,7 +71,7 @@
       }
     }
 
-    private uint[] ComputeCrc(Stream stream)
+    private static uint[] ComputeCrc(Stream stream)
     {
       // From https://github.com/meganz/sdk/blob/d4b462efc702a9c645e90c202b57e14da3de3501/src/filefingerprint.cpp
 
@@ -123,7 +122,7 @@
 
         for (uint i = 0; i < CrcArrayLength; i++)
         {
-          byte[] crc32ValBytes = null;
+          byte[]? crc32ValBytes = null;
 
           var seed = Crc32.DefaultSeed;
           for (uint j = 0; j < blocks; j++)
@@ -151,7 +150,7 @@
             }
           }
 
-          crcVal = BitConverter.ToUInt32(crc32ValBytes, 0);
+          crcVal = BitConverter.ToUInt32(crc32ValBytes!, 0);
 
           crc[i] = crcVal;
         }

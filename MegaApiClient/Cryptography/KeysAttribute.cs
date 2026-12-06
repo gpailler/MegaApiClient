@@ -117,7 +117,7 @@ namespace CG.Web.MegaApiClient.Cryptography
 
     private static byte[] DeriveKey(byte[] masterKey)
     {
-      return Hkdf.DeriveKey(masterKey, null, s_keyDerivationInfo, KeySize);
+      return Crypto.DeriveKey(masterKey, null, s_keyDerivationInfo, KeySize);
     }
 
     private static List<ShareKey> ParseShareKeys(byte[] data)

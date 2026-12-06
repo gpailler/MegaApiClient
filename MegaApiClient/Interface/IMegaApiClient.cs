@@ -4,65 +4,66 @@
   using System.Collections.Generic;
   using System.IO;
   using System.Threading;
+  using System.Threading.Tasks;
 
-  public partial interface IMegaApiClient
+  public interface IMegaApiClient
   {
-    event EventHandler<ApiRequestFailedEventArgs> ApiRequestFailed;
+    event EventHandler<ApiRequestFailedEventArgs>? ApiRequestFailed;
 
     bool IsLoggedIn { get; }
 
-    MegaApiClient.LogonSessionToken Login(string email, string password);
+    Task<MegaApiClient.LogonSessionToken> LoginAsync(string email, string password, string? mfaKey = null);
 
-    MegaApiClient.LogonSessionToken Login(string email, string password, string mfaKey);
+    Task<MegaApiClient.LogonSessionToken> LoginAsync(MegaApiClient.AuthInfos authInfos);
 
-    MegaApiClient.LogonSessionToken Login(MegaApiClient.AuthInfos authInfos);
+    Task LoginAsync(MegaApiClient.LogonSessionToken logonSessionToken);
 
-    void Login(MegaApiClient.LogonSessionToken logonSessionToken);
+    Task LoginAsync();
 
-    void Login();
+    Task LoginAnonymousAsync();
 
-    void LoginAnonymous();
+    Task LogoutAsync();
 
-    void Logout();
+    Task<string> GetRecoveryKeyAsync();
 
-    string GetRecoveryKey();
+    Task<IAccountInformation> GetAccountInformationAsync();
 
-    IAccountInformation GetAccountInformation();
+    Task<IEnumerable<ISession>> GetSessionsHistoryAsync();
 
-    IEnumerable<ISession> GetSessionsHistory();
+    Task<IEnumerable<INode>> GetNodesAsync();
 
-    IEnumerable<INode> GetNodes();
+    Task<IEnumerable<INode>> GetNodesAsync(INode parent);
 
-    IEnumerable<INode> GetNodes(INode parent);
+    Task<INode> CreateFolderAsync(string name, INode parent);
 
-    void Delete(INode node, bool moveToTrash = true);
+    Task DeleteAsync(INode node, bool moveToTrash = true);
 
-    INode CreateFolder(string name, INode parent);
+    Task<INode> MoveAsync(INode sourceNode, INode destinationParentNode);
 
-    Uri GetDownloadLink(INode node);
+    Task<INode> RenameAsync(INode sourceNode, string newName);
 
-    void DownloadFile(INode node, string outputFile, CancellationToken? cancellationToken = null);
+    Task<Uri> GetDownloadLinkAsync(INode node);
 
-    void DownloadFile(Uri uri, string outputFile, CancellationToken? cancellationToken = null);
+    Task<Stream> DownloadAsync(INode node, IProgress<double>? progress = null, CancellationToken? cancellationToken = null);
 
-    Stream Download(INode node, CancellationToken? cancellationToken = null);
+    Task<Stream> DownloadAsync(Uri uri, IProgress<double>? progress = null, CancellationToken? cancellationToken = null);
 
-    Stream Download(Uri uri, CancellationToken? cancellationToken = null);
+    Task DownloadFileAsync(INode node, string outputFile, IProgress<double>? progress = null, CancellationToken? cancellationToken = null);
 
-    INode GetNodeFromLink(Uri uri);
+    Task DownloadFileAsync(Uri uri, string outputFile, IProgress<double>? progress = null, CancellationToken? cancellationToken = null);
 
-    IEnumerable<INode> GetNodesFromLink(Uri uri);
+    Task<INode> UploadAsync(Stream stream, string name, INode parent, IProgress<double>? progress = null, DateTime? modificationDate = null, CancellationToken? cancellationToken = null);
 
-    INode UploadFile(string filename, INode parent, CancellationToken? cancellationToken = null);
+    Task<INode> UploadFileAsync(string filename, INode parent, IProgress<double>? progress = null, CancellationToken? cancellationToken = null);
 
-    INode Upload(Stream stream, string name, INode parent, DateTime? modificationDate = null, CancellationToken? cancellationToken = null);
+    Task<INode> GetNodeFromLinkAsync(Uri uri);
 
-    INode Move(INode node, INode destinationParentNode);
+    Task<IEnumerable<INode>> GetNodesFromLinkAsync(Uri uri);
 
-    INode Rename(INode node, string newName);
+    Task<MegaApiClient.AuthInfos> GenerateAuthInfosAsync(string email, string password);
 
-    MegaApiClient.AuthInfos GenerateAuthInfos(string email, string password, string mfaKey = null);
+    Task<MegaApiClient.AuthInfos> GenerateAuthInfosAsync(string email, string password, string? mfaKey);
 
-    Stream DownloadFileAttribute(INode node, FileAttributeType fileAttributeType, CancellationToken? cancellationToken = null);
+    Task<Stream?> DownloadFileAttributeAsync(INode node, FileAttributeType fileAttributeType, CancellationToken? cancellationToken = null);
   }
 }

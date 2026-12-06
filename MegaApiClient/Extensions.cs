@@ -2,6 +2,7 @@
 {
   using System;
   using System.Linq;
+  using System.Numerics;
   using System.Text;
 
   internal static class Extensions
@@ -82,8 +83,10 @@
       // First 2 bytes defines the size of the component
       var dataLength = (data[0] * 256 + data[1] + 7) / 8;
 
-      var result = new byte[dataLength];
-      Array.Copy(data, 2, result, 0, result.Length);
+      // System.Numerics.BigInteger is little-endian and needs a trailing zero byte to stay positive
+      var result = new byte[dataLength + 1];
+      Array.Copy(data, 2, result, 0, dataLength);
+      Array.Reverse(result, 0, dataLength);
 
       return new BigInteger(result);
     }

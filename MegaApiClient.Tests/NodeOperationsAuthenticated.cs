@@ -3,6 +3,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
+using CG.Web.MegaApiClient.Compatibility;
 using CG.Web.MegaApiClient.Tests.Context;
 using Xunit;
 
@@ -29,7 +30,7 @@ namespace CG.Web.MegaApiClient.Tests
     [JsonInputsData(new object[] { NodeType.Directory, "SharedRemoteSubFolder" }, new string[] { "SharedRemoteSubFolder.Id", "SharedRemoteFolder.Id", null, "SharedRemoteSubFolder.CreationDate", null, null })]
     [JsonInputsData(new object[] { NodeType.File, "SharedRemoteSubFile.jpg" }, new string[] { "SharedRemoteSubFile.Id", "SharedRemoteSubFolder.Id", "SharedRemoteSubFile.Size", "SharedRemoteSubFile.CreationDate", "SharedRemoteSubFile.ModificationDate", "SharedRemoteSubFile.Fingerprint" })]
     [JsonInputsData(new object[] { NodeType.Directory, "SharedRemoteSubSubFolder" }, new string[] { "SharedRemoteSubSubFolder.Id", "SharedRemoteSubFolder.Id", null, "SharedRemoteSubSubFolder.CreationDate", null, null })]
-    public void Validate_PermanentNodes_Succeeds(
+    public async Task Validate_PermanentNodes_Succeeds(
         NodeType expectedNodeType,
         string expectedName,
         string id,
@@ -40,7 +41,7 @@ namespace CG.Web.MegaApiClient.Tests
         string expectedFingerprint
         )
     {
-      var node = GetNode(id);
+      var node = await GetNodeAsync(id);
 
       Assert.Equal(expectedNodeType, node.Type);
       Assert.Equal(expectedParent, node.ParentId);
@@ -57,24 +58,23 @@ namespace CG.Web.MegaApiClient.Tests
     [InlineData(NodeType.Trash, 0, 0, 0)]
     public async Task GetFoldersize_FromNodeType_Succeeds(NodeType nodeType, long sharedFileSize, long sharedFileUpSideDownSize, long sampleZipFile)
     {
-      var node = GetNode(nodeType);
+      var node = await GetNodeAsync(nodeType);
       var expectedSize = sharedFileSize + sharedFileUpSideDownSize + sampleZipFile;
       Assert.Equal(expectedSize, node.GetFolderSize(Context.Client));
       Assert.Equal(expectedSize, await node.GetFolderSizeAsync(Context.Client));
-      Assert.Equal(expectedSize, node.GetFolderSize(Context.Client.GetNodes()));
-      Assert.Equal(expectedSize, await node.GetFolderSizeAsync(Context.Client.GetNodes()));
+      Assert.Equal(expectedSize, node.GetFolderSize(await Context.Client.GetNodesAsync()));
+      Assert.Equal(expectedSize, await node.GetFolderSizeAsync(await Context.Client.GetNodesAsync()));
     }
 
     [Fact]
-    public void GetFoldersize_FromFile_Throws()
+    public async Task GetFoldersize_FromFile_Throws()
     {
-      var node = Context.Client.GetNodes().First(x => x.Type == NodeType.File);
+      var nodes = (await Context.Client.GetNodesAsync()).ToArray();
+      var node = nodes.First(x => x.Type == NodeType.File);
       Assert.Throws<InvalidOperationException>(() => node.GetFolderSize(Context.Client));
-      var aggregateException = Assert.Throws<AggregateException>(() => node.GetFolderSizeAsync(Context.Client).Result);
-      Assert.IsType<InvalidOperationException>(aggregateException.GetBaseException());
-      Assert.Throws<InvalidOperationException>(() => node.GetFolderSize(Context.Client.GetNodes()));
-      aggregateException = Assert.Throws<AggregateException>(() => node.GetFolderSizeAsync(Context.Client.GetNodes()).Result);
-      Assert.IsType<InvalidOperationException>(aggregateException.GetBaseException());
+      await Assert.ThrowsAsync<InvalidOperationException>(() => node.GetFolderSizeAsync(Context.Client));
+      Assert.Throws<InvalidOperationException>(() => node.GetFolderSize(nodes));
+      await Assert.ThrowsAsync<InvalidOperationException>(() => node.GetFolderSizeAsync(nodes));
     }
 
     [Theory]
@@ -82,18 +82,18 @@ namespace CG.Web.MegaApiClient.Tests
     [JsonInputsData("SharedSubFolder.Id", null, "SharedFileUpSideDown.Size")]
     public async Task GetFoldersize_FromDirectory_Succeeds(string nodeId, long size1, long size2)
     {
-      var node = GetNode(nodeId);
+      var node = await GetNodeAsync(nodeId);
       var expectedSize = size1 + size2;
       Assert.Equal(expectedSize, node.GetFolderSize(Context.Client));
       Assert.Equal(expectedSize, await node.GetFolderSizeAsync(Context.Client));
-      Assert.Equal(expectedSize, node.GetFolderSize(Context.Client.GetNodes()));
-      Assert.Equal(expectedSize, await node.GetFolderSizeAsync(Context.Client.GetNodes()));
+      Assert.Equal(expectedSize, node.GetFolderSize(await Context.Client.GetNodesAsync()));
+      Assert.Equal(expectedSize, await node.GetFolderSizeAsync(await Context.Client.GetNodesAsync()));
     }
 
     [Fact]
-    public void GetFileAttributes_FromNode_Succeeds()
+    public async Task GetFileAttributes_FromNode_Succeeds()
     {
-      var node = this.GetNode(AuthenticatedTestContext.Inputs.SharedFile.Id);
+      var node = await GetNodeAsync((string)AuthenticatedTestContext.Inputs.SharedFile.Id);
 
       Assert.Equal(2, node.FileAttributes.Length);
 
@@ -109,9 +109,9 @@ namespace CG.Web.MegaApiClient.Tests
     }
 
     [Fact]
-    public void GetAccountInformation_AuthenticatedUser_Succeeds()
+    public async Task GetAccountInformation_AuthenticatedUser_Succeeds()
     {
-      var accountInformation = Context.Client.GetAccountInformation();
+      var accountInformation = await Context.Client.GetAccountInformationAsync();
 
       Assert.NotNull(accountInformation);
       Assert.Equal(AuthenticatedTestContext.Inputs.TotalQuota, accountInformation.TotalQuota);
@@ -119,9 +119,9 @@ namespace CG.Web.MegaApiClient.Tests
     }
 
     [Fact]
-    public void GetRecoveryKey_Succeeds()
+    public async Task GetRecoveryKey_Succeeds()
     {
-      var recoveryKey = Context.Client.GetRecoveryKey();
+      var recoveryKey = await Context.Client.GetRecoveryKeyAsync();
 
       using var sha256 = SHA256.Create();
       var recoveryKeyHash = sha256.ComputeHash(Encoding.UTF8.GetBytes(recoveryKey)).ToBase64();
@@ -129,9 +129,9 @@ namespace CG.Web.MegaApiClient.Tests
     }
 
     [Fact]
-    public void GetSessionsHistory_Succeeds()
+    public async Task GetSessionsHistory_Succeeds()
     {
-      var sessionsHistory = Context.Client.GetSessionsHistory();
+      var sessionsHistory = await Context.Client.GetSessionsHistoryAsync();
 
       Assert.NotNull(sessionsHistory);
       Assert.Contains(sessionsHistory, x => x.Status == (SessionStatus.Active | SessionStatus.Current));

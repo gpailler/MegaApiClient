@@ -1,15 +1,14 @@
 ﻿using System;
 using System.Collections.Generic;
+using CG.Web.MegaApiClient.Compatibility;
 using Xunit;
 
 namespace CG.Web.MegaApiClient.Tests.Context
 {
-  using System.Dynamic;
   using System.IO;
-  using Newtonsoft.Json;
 
   [CollectionDefinition(nameof(AuthenticatedTestContext))]
-  public class AuthenticatedLoginTestsCollection : ICollectionFixture<AuthenticatedTestContext>, ICollectionFixture<AuthenticatedAsyncTestContext> { }
+  public class AuthenticatedLoginTestsCollection : ICollectionFixture<AuthenticatedTestContext> { }
 
   public class AuthenticatedTestContext : TestContext, IDisposable
   {
@@ -17,7 +16,7 @@ namespace CG.Web.MegaApiClient.Tests.Context
 
     static AuthenticatedTestContext()
     {
-      Inputs = JsonConvert.DeserializeObject<ExpandoObject>(InputsJson);
+      Inputs = JsonInputs.Parse(InputsJson);
     }
 
     private const string MegaApiClientPasswordEnvironment = "MEGAAPICLIENT_PASSWORD";
@@ -25,7 +24,7 @@ namespace CG.Web.MegaApiClient.Tests.Context
 
     internal static dynamic Inputs { get; }
 
-    public virtual void Dispose()
+    public void Dispose()
     {
       Client.Logout();
     }
@@ -33,7 +32,7 @@ namespace CG.Web.MegaApiClient.Tests.Context
     protected override void ConnectClient(IMegaApiClient client)
     {
       Assert.False(string.IsNullOrEmpty(Password), $"Environment variable {MegaApiClientPasswordEnvironment} not set.");
-      client.Login(Inputs.UsernameAccount, Password);
+      client.Login((string)Inputs.UsernameAccount, Password);
     }
 
     protected override IEnumerable<string> GetProtectedNodes()

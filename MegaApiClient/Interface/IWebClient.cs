@@ -2,18 +2,19 @@
 {
   using System;
   using System.IO;
+  using System.Threading;
+  using System.Threading.Tasks;
 
   public interface IWebClient
   {
     int BufferSize { get; set; }
 
-    string PostRequestJson(Uri url, string jsonData);
-    string PostRequestJson(Uri url, string jsonData, string hashcash);
+    Task<string> PostRequestJsonAsync(Uri url, string jsonData, string? hashcash, CancellationToken cancellationToken);
 
-    string PostRequestRaw(Uri url, Stream dataStream);
+    Task<string> PostRequestRawAsync(Uri url, Stream dataStream, CancellationToken cancellationToken);
 
-    Stream PostRequestRawAsStream(Uri url, Stream dataStream);
+    Task<Stream> PostRequestRawAsStreamAsync(Uri url, Stream dataStream, CancellationToken cancellationToken);
 
-    Stream GetRequestRaw(Uri url);
+    Task<Stream> GetRequestRawAsync(Uri url, CancellationToken cancellationToken);
   }
 }

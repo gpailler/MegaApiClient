@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using System.Linq;
+using CG.Web.MegaApiClient.Compatibility;
 
 namespace CG.Web.MegaApiClient.Tests.Context
 {

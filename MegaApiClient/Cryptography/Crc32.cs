@@ -26,7 +26,7 @@ namespace DamienG.Security.Cryptography
         public const UInt32 DefaultPolynomial = 0xedb88320u;
         public const UInt32 DefaultSeed = 0xffffffffu;
 
-        static UInt32[] defaultTable;
+        static UInt32[]? defaultTable;
 
         static readonly ulong[] crc32TableLittleEndian = { 
                                                          0x00000000L, 0x77073096L, 0xee0e612cL, 0x990951baL, 0x076dc419L,

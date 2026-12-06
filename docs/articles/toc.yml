@@ -4,3 +4,5 @@
   href: samples.md
 - name: FAQ
   href: faq.md
+- name: Migrating from 1.x
+  href: migration.md

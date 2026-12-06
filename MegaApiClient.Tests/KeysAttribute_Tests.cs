@@ -17,13 +17,13 @@ namespace CG.Web.MegaApiClient.Tests
     [InlineData(16, 1, 16)]
     [InlineData(16, 10, 42)]
     [InlineData(32, 32, 100)]
-    public void Hkdf_DeriveKey_MatchesFrameworkImplementation(int saltLength, int infoLength, int length)
+    public void ManagedHkdf_DeriveKey_MatchesFrameworkImplementation(int saltLength, int infoLength, int length)
     {
       var key = GetRandomBytes(16);
       var salt = GetRandomBytes(saltLength);
       var info = GetRandomBytes(infoLength);
 
-      var result = Hkdf.DeriveKey(key, salt, info, length);
+      var result = ManagedHkdf.DeriveKey(key, salt, info, length);
 
       Assert.Equal(HKDF.DeriveKey(HashAlgorithmName.SHA256, key, length, salt, info), result);
     }
@@ -35,13 +35,13 @@ namespace CG.Web.MegaApiClient.Tests
     [InlineData(16)]
     [InlineData(17)]
     [InlineData(1000)]
-    public void AesGcmCipher_Encrypt_MatchesFrameworkImplementation(int length)
+    public void ManagedAesGcm_Encrypt_MatchesFrameworkImplementation(int length)
     {
       var key = GetRandomBytes(16);
       var iv = GetRandomBytes(AesGcmCipher.IvSize);
       var data = GetRandomBytes(length);
 
-      var result = AesGcmCipher.Encrypt(key, iv, data);
+      var result = ManagedAesGcm.Encrypt(key, iv, data);
 
       var expectedCiphertext = new byte[length];
       var expectedTag = new byte[AesGcmCipher.TagSize];
@@ -55,7 +55,7 @@ namespace CG.Web.MegaApiClient.Tests
     [InlineData(1)]
     [InlineData(16)]
     [InlineData(1000)]
-    public void AesGcmCipher_Decrypt_MatchesFrameworkImplementation(int length)
+    public void ManagedAesGcm_Decrypt_MatchesFrameworkImplementation(int length)
     {
       var key = GetRandomBytes(16);
       var iv = GetRandomBytes(AesGcmCipher.IvSize);
@@ -65,20 +65,32 @@ namespace CG.Web.MegaApiClient.Tests
       using var aesGcm = new AesGcm(key, AesGcmCipher.TagSize);
       aesGcm.Encrypt(iv, data, ciphertext, tag);
 
-      var result = AesGcmCipher.Decrypt(key, iv, ciphertext.Concat(tag).ToArray());
+      var result = ManagedAesGcm.Decrypt(key, iv, ciphertext.Concat(tag).ToArray());
 
       Assert.Equal(data, result);
     }
 
     [Fact]
-    public void AesGcmCipher_DecryptAlteredData_Throws()
+    public void ManagedAesGcm_DecryptAlteredData_Throws()
     {
       var key = GetRandomBytes(16);
       var iv = GetRandomBytes(AesGcmCipher.IvSize);
-      var encryptedData = AesGcmCipher.Encrypt(key, iv, GetRandomBytes(50));
+      var encryptedData = ManagedAesGcm.Encrypt(key, iv, GetRandomBytes(50));
       encryptedData[10] ^= 1;
 
-      Assert.Throws<CryptographicException>(() => AesGcmCipher.Decrypt(key, iv, encryptedData));
+      Assert.Throws<CryptographicException>(() => ManagedAesGcm.Decrypt(key, iv, encryptedData));
+    }
+
+    [Fact]
+    public void Pbkdf2_GetBytes_MatchesFrameworkImplementation()
+    {
+      var password = GetRandomBytes(20);
+      var salt = GetRandomBytes(16);
+
+      using var hmac = new HMACSHA512();
+      var result = new Medo.Security.Cryptography.Pbkdf2(hmac, password, salt, 1000).GetBytes(32);
+
+      Assert.Equal(Rfc2898DeriveBytes.Pbkdf2(password, salt, 1000, HashAlgorithmName.SHA512, 32), result);
     }
 
     [Fact]
@@ -108,7 +120,7 @@ namespace CG.Web.MegaApiClient.Tests
     {
       var container = CreateContainer(GetRandomBytes(16), (4, new byte[4]));
 
-      Assert.Throws<CryptographicException>(() => KeysAttribute.Parse(container, GetRandomBytes(16)));
+      Assert.ThrowsAny<CryptographicException>(() => KeysAttribute.Parse(container, GetRandomBytes(16)));
     }
 
     [Fact]

@@ -2,10 +2,10 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using CG.Web.MegaApiClient.Serialization;
 using CG.Web.MegaApiClient.Tests.Context;
 using Moq;
-using Newtonsoft.Json;
 using Xunit;
 
 namespace CG.Web.MegaApiClient.Tests
@@ -24,10 +24,10 @@ namespace CG.Web.MegaApiClient.Tests
     [InlineData(NodeType.Root)]
     [InlineData(NodeType.Inbox)]
     [InlineData(NodeType.Trash)]
-    public void Validate_DefaultNodes_Succeeds(NodeType nodeType)
+    public async Task Validate_DefaultNodes_Succeeds(NodeType nodeType)
     {
       // Arrange + Act
-      var nodes = Context.Client.GetNodes().ToArray();
+      var nodes = (await Context.Client.GetNodesAsync()).ToArray();
 
       // Assert
       Assert.Equal(Context.ProtectedNodes.Count(), nodes.Length);
@@ -40,13 +40,13 @@ namespace CG.Web.MegaApiClient.Tests
     [Theory]
     [InlineData(NodeType.Root)]
     [InlineData(NodeType.Trash)]
-    public void CreateFolder_Succeeds(NodeType parentNodeType)
+    public async Task CreateFolder_Succeeds(NodeType parentNodeType)
     {
       // Arrange
-      var parentNode = GetNode(parentNodeType);
+      var parentNode = await GetNodeAsync(parentNodeType);
 
       // Act
-      var createdNode = CreateFolderNode(parentNode);
+      var createdNode = await CreateFolderNodeAsync(parentNode);
 
       // Assert
       Assert.NotNull(createdNode);
@@ -55,14 +55,14 @@ namespace CG.Web.MegaApiClient.Tests
       Assert.Equal(0, createdNode.Size);
       Assert.NotNull(createdNode.ParentId);
       Assert.Equal(parentNode.Id, createdNode.ParentId);
-      Assert.Single(Context.Client.GetNodes(), x => x.Name == DefaultNodeName);
+      Assert.Single(await Context.Client.GetNodesAsync(), x => x.Name == DefaultNodeName);
     }
 
     [Theory, MemberData(nameof(InvalidCreateFolderParameters))]
-    public void CreateFolder_InvalidParameters_Throws(string name, NodeType? parentNodeType, Type expectedExceptionType, string expectedMessage)
+    public async Task CreateFolder_InvalidParameters_Throws(string name, NodeType? parentNodeType, Type expectedExceptionType, string expectedMessage)
     {
       var parentNode = parentNodeType == null ? null : Mock.Of<INode>(x => x.Type == parentNodeType.Value);
-      var exception = Assert.Throws(expectedExceptionType, () => Context.Client.CreateFolder(name, parentNode));
+      var exception = await Assert.ThrowsAsync(expectedExceptionType, () => Context.Client.CreateFolderAsync(name, parentNode));
       Assert.Equal(expectedMessage, exception.GetType() == typeof(ArgumentNullException) ? ((ArgumentNullException)exception).ParamName : exception.Message);
     }
 
@@ -81,14 +81,14 @@ namespace CG.Web.MegaApiClient.Tests
     [Theory]
     [InlineData("name", "name")]
     [InlineData("name", "NAME")]
-    public void CreateFolder_SameName_Succeeds(string nodeName1, string nodeName2)
+    public async Task CreateFolder_SameName_Succeeds(string nodeName1, string nodeName2)
     {
       // Arrange
-      var parentNode = GetNode(NodeType.Root);
+      var parentNode = await GetNodeAsync(NodeType.Root);
 
       // Act
-      var node1 = CreateFolderNode(parentNode, nodeName1);
-      var node2 = CreateFolderNode(parentNode, nodeName2);
+      var node1 = await CreateFolderNodeAsync(parentNode, nodeName1);
+      var node2 = await CreateFolderNodeAsync(parentNode, nodeName2);
 
       // Assert
       Assert.NotEqual(node1, node2);
@@ -96,81 +96,81 @@ namespace CG.Web.MegaApiClient.Tests
     }
 
     [Fact]
-    public void GetNodes_Succeeds()
+    public async Task GetNodes_Succeeds()
     {
       // Arrange
-      var parentNode = GetNode(NodeType.Root);
+      var parentNode = await GetNodeAsync(NodeType.Root);
 
       // Act
-      var createdNode = CreateFolderNode(parentNode);
+      var createdNode = await CreateFolderNodeAsync(parentNode);
 
       // Assert
-      Assert.Equal(Context.ProtectedNodes.Count() + 1, Context.Client.GetNodes().Count());
-      Assert.Single(Context.Client.GetNodes(parentNode), x => x.Equals(createdNode));
+      Assert.Equal(Context.ProtectedNodes.Count() + 1, (await Context.Client.GetNodesAsync()).Count());
+      Assert.Single(await Context.Client.GetNodesAsync(parentNode), x => x.Equals(createdNode));
     }
 
     [Fact]
-    public void GetNodes_NullParentNode_Throws()
+    public async Task GetNodes_NullParentNode_Throws()
     {
-      Assert.Throws<ArgumentNullException>("parent", () => Context.Client.GetNodes(null));
+      await Assert.ThrowsAsync<ArgumentNullException>("parent", () => Context.Client.GetNodesAsync(null));
     }
 
     [Theory]
     [InlineData(null)]
     [InlineData(false)]
     [InlineData(true)]
-    public void Delete_Succeeds(bool? moveToTrash)
+    public async Task Delete_Succeeds(bool? moveToTrash)
     {
       // Arrange
-      var parentNode = GetNode(NodeType.Root);
-      var trashNode = GetNode(NodeType.Trash);
-      var createdNode = CreateFolderNode(parentNode);
+      var parentNode = await GetNodeAsync(NodeType.Root);
+      var trashNode = await GetNodeAsync(NodeType.Trash);
+      var createdNode = await CreateFolderNodeAsync(parentNode);
 
       // Assert
-      var nodes = Context.Client.GetNodes(parentNode).ToArray();
+      var nodes = (await Context.Client.GetNodesAsync(parentNode)).ToArray();
       Assert.Equal(Context.PermanentRootNodes.Count() + 1, nodes.Length);
       Assert.Single(nodes, x => x.Equals(createdNode));
-      Assert.Empty(Context.Client.GetNodes(trashNode));
+      Assert.Empty(await Context.Client.GetNodesAsync(trashNode));
 
       // Act
       if (moveToTrash == null)
       {
-        Context.Client.Delete(createdNode);
+        await Context.Client.DeleteAsync(createdNode);
       }
       else
       {
 
-        Context.Client.Delete(createdNode, moveToTrash.Value);
+        await Context.Client.DeleteAsync(createdNode, moveToTrash.Value);
       }
 
       // Assert
-      Assert.Equal(Context.PermanentRootNodes.Count(), Context.Client.GetNodes(parentNode).Count());
+      Assert.Equal(Context.PermanentRootNodes.Count(), (await Context.Client.GetNodesAsync(parentNode)).Count());
 
       if (moveToTrash.GetValueOrDefault(true))
       {
-        Assert.Single(Context.Client.GetNodes(trashNode), x => x.Equals(createdNode));
+        Assert.Single(await Context.Client.GetNodesAsync(trashNode), x => x.Equals(createdNode));
       }
       else
       {
-        Assert.Empty(Context.Client.GetNodes(trashNode));
+        Assert.Empty(await Context.Client.GetNodesAsync(trashNode));
       }
     }
 
     [Fact]
-    public void Delete_NullNode_Throws()
+    public async Task Delete_NullNode_Throws()
     {
-      Assert.Throws<ArgumentNullException>(() => Context.Client.Delete(null));
+      await Assert.ThrowsAsync<ArgumentNullException>(() => Context.Client.DeleteAsync(null));
     }
 
     [Theory]
     [InlineData(NodeType.Root)]
     [InlineData(NodeType.Inbox)]
     [InlineData(NodeType.Trash)]
-    public void Delete_InvalidNode_Throws(NodeType nodeType)
+    public async Task Delete_InvalidNode_Throws(NodeType nodeType)
     {
-      var node = GetNode(nodeType);
+      var node = await GetNodeAsync(nodeType);
 
-      var exception = Assert.Throws<ArgumentException>(() => Context.Client.Delete(node));
+      var exception = await Assert.ThrowsAsync<ArgumentException>(() => Context.Client.DeleteAsync(node));
       Assert.Equal("Invalid node type", exception.Message);
     }
 
@@ -178,10 +178,10 @@ namespace CG.Web.MegaApiClient.Tests
     [InlineData(NodeType.Root)]
     [InlineData(NodeType.Trash)]
     [InlineData(NodeType.Inbox)]
-    public void SameNode_Equality_Succeeds(NodeType nodeType)
+    public async Task SameNode_Equality_Succeeds(NodeType nodeType)
     {
-      var node1 = GetNode(nodeType);
-      var node2 = GetNode(nodeType);
+      var node1 = await GetNodeAsync(nodeType);
+      var node2 = await GetNodeAsync(nodeType);
 
       Assert.Equal(node1, node2);
       Assert.Equal(node1.GetHashCode(), node2.GetHashCode());
@@ -189,11 +189,11 @@ namespace CG.Web.MegaApiClient.Tests
     }
 
     [Theory, MemberData(nameof(InvalidMoveParameters))]
-    public void Move_InvalidParameters_Throws(NodeType? nodeType, NodeType? destinationParentNodeType, Type expectedExceptionType, string expectedMessage)
+    public async Task Move_InvalidParameters_Throws(NodeType? nodeType, NodeType? destinationParentNodeType, Type expectedExceptionType, string expectedMessage)
     {
       var node = nodeType == null ? null : Mock.Of<INode>(x => x.Type == nodeType.Value);
       var destinationParentNode = destinationParentNodeType == null ? null : Mock.Of<INode>(x => x.Type == destinationParentNodeType.Value);
-      var exception = Assert.Throws(expectedExceptionType, () => Context.Client.Move(node, destinationParentNode));
+      var exception = await Assert.ThrowsAsync(expectedExceptionType, () => Context.Client.MoveAsync(node, destinationParentNode));
       Assert.Equal(expectedMessage, exception.GetType() == typeof(ArgumentNullException) ? ((ArgumentNullException)exception).ParamName : exception.Message);
     }
 
@@ -213,38 +213,38 @@ namespace CG.Web.MegaApiClient.Tests
 
     [Theory]
     [InlineData(NodeType.Trash)]
-    public void Move_Succeeds(NodeType destinationParentNodeType)
+    public async Task Move_Succeeds(NodeType destinationParentNodeType)
     {
       // Arrange
-      var parentNode = GetNode(NodeType.Root);
-      var destinationParentNode = GetNode(destinationParentNodeType);
-      var node = CreateFolderNode(parentNode);
+      var parentNode = await GetNodeAsync(NodeType.Root);
+      var destinationParentNode = await GetNodeAsync(destinationParentNodeType);
+      var node = await CreateFolderNodeAsync(parentNode);
 
       // Assert
-      Assert.Single(Context.Client.GetNodes(parentNode), x => x.Equals(node));
-      Assert.Empty(Context.Client.GetNodes(destinationParentNode));
+      Assert.Single(await Context.Client.GetNodesAsync(parentNode), x => x.Equals(node));
+      Assert.Empty(await Context.Client.GetNodesAsync(destinationParentNode));
 
       // Act
-      var movedNode = Context.Client.Move(node, destinationParentNode);
+      var movedNode = await Context.Client.MoveAsync(node, destinationParentNode);
 
       // Assert
-      Assert.DoesNotContain(Context.Client.GetNodes(parentNode), x => x.Equals(node));
-      Assert.Single(Context.Client.GetNodes(destinationParentNode), x => x.Equals(movedNode));
+      Assert.DoesNotContain(await Context.Client.GetNodesAsync(parentNode), x => x.Equals(node));
+      Assert.Single(await Context.Client.GetNodesAsync(destinationParentNode), x => x.Equals(movedNode));
     }
 
     [Theory]
     [InlineData(NodeType.Directory)]
     [InlineData(NodeType.File)]
-    public void Rename_Succeeds(NodeType nodeType)
+    public async Task Rename_Succeeds(NodeType nodeType)
     {
       // Arrange
-      var parentNode = GetNode(NodeType.Root);
+      var parentNode = await GetNodeAsync(NodeType.Root);
       INode createdNode;
       var modificationDate = new DateTime(2000, 01, 02, 03, 04, 05);
       switch (nodeType)
       {
         case NodeType.Directory:
-          createdNode = Context.Client.CreateFolder("Data", parentNode);
+          createdNode = await Context.Client.CreateFolderAsync("Data", parentNode);
           break;
 
         case NodeType.File:
@@ -253,7 +253,7 @@ namespace CG.Web.MegaApiClient.Tests
 
           using (var stream = new MemoryStream(data))
           {
-            createdNode = Context.Client.Upload(stream, "Data", parentNode, modificationDate);
+            createdNode = await Context.Client.UploadAsync(stream, "Data", parentNode, modificationDate: modificationDate);
           }
 
           break;
@@ -263,7 +263,7 @@ namespace CG.Web.MegaApiClient.Tests
       }
 
       // Assert
-      var nodes = Context.Client.GetNodes(parentNode).ToArray();
+      var nodes = (await Context.Client.GetNodesAsync(parentNode)).ToArray();
       Assert.Equal(Context.PermanentRootNodes.Count() + 1, nodes.Length);
       Assert.Single(nodes, x => x.Equals(createdNode));
       if (nodeType == NodeType.File)
@@ -272,11 +272,11 @@ namespace CG.Web.MegaApiClient.Tests
       }
 
       // Act
-      var renamedNode = Context.Client.Rename(createdNode, "Data2");
+      var renamedNode = await Context.Client.RenameAsync(createdNode, "Data2");
 
       // Assert
       Assert.Equal("Data2", renamedNode.Name);
-      nodes = Context.Client.GetNodes(parentNode).ToArray();
+      nodes = (await Context.Client.GetNodesAsync(parentNode)).ToArray();
       Assert.Equal(Context.PermanentRootNodes.Count() + 1, nodes.Length);
       Assert.Single(nodes, x => x.Equals(createdNode));
       if (nodeType == NodeType.File)
@@ -287,9 +287,9 @@ namespace CG.Web.MegaApiClient.Tests
 
     [Theory]
     [JsonInputsDataAttribute("FileLink")]
-    public void GetNodeFromLink_WithFileAttributes_Succeeds(string fileLink)
+    public async Task GetNodeFromLink_WithFileAttributes_Succeeds(string fileLink)
     {
-      var node = Context.Client.GetNodeFromLink(new Uri(fileLink));
+      var node = await Context.Client.GetNodeFromLinkAsync(new Uri(fileLink));
 
       Assert.NotNull(node);
       Assert.Equal("SharedFile.jpg", node.Name);
@@ -302,25 +302,25 @@ namespace CG.Web.MegaApiClient.Tests
 
     [Theory]
     [JsonInputsDataAttribute("FolderLink")]
-    public void GetNodeFromLink_WithFolderLink_Throws(string folderLink)
+    public async Task GetNodeFromLink_WithFolderLink_Throws(string folderLink)
     {
-      var exception = Assert.Throws<ArgumentException>(() => Context.Client.GetNodeFromLink(new Uri(folderLink)));
+      var exception = await Assert.ThrowsAsync<ArgumentException>(() => Context.Client.GetNodeFromLinkAsync(new Uri(folderLink)));
       Assert.Equal("Uri must be a valid file share starting with /file/. Use GetNodesFromLink() for folder share (Parameter 'uri')", exception.Message);
     }
 
     [Theory]
     [JsonInputsDataAttribute("FileLink")]
-    public void GetNodesFromLink_WithFileLink_Throws(string fileLink)
+    public async Task GetNodesFromLink_WithFileLink_Throws(string fileLink)
     {
-      var exception = Assert.Throws<ArgumentException>(() => Context.Client.GetNodesFromLink(new Uri(fileLink)));
+      var exception = await Assert.ThrowsAsync<ArgumentException>(() => Context.Client.GetNodesFromLinkAsync(new Uri(fileLink)));
       Assert.Equal("Uri must be a valid folder share starting with /folder/. Use GetNodeFromLink() for file share (Parameter 'uri')", exception.Message);
     }
 
     [Theory]
     [JsonInputsDataAttribute("ZipFileLink")]
-    public void GetNodeFromLink_WithoutFileAttributes_Succeeds(string fileLink)
+    public async Task GetNodeFromLink_WithoutFileAttributes_Succeeds(string fileLink)
     {
-      var node = Context.Client.GetNodeFromLink(new Uri(fileLink));
+      var node = await Context.Client.GetNodeFromLinkAsync(new Uri(fileLink));
 
       Assert.NotNull(node);
       Assert.Equal("SampleZipFile.zip", node.Name);
@@ -335,9 +335,9 @@ namespace CG.Web.MegaApiClient.Tests
     [JsonInputsDataAttribute(new object[] { null }, new string[] { "FolderLink" })]
     [JsonInputsDataAttribute(new object[] { "/file/SELECTED_FILE_NODE_ID" }, new string[] { "FolderLink" })]
     [JsonInputsDataAttribute(new object[] { "/folder/SELECTED_FOLDER_NODE_ID" }, new string[] { "FolderLink" })]
-    public void GetNodesFromLink_Succeeds(string suffix, string folderLink)
+    public async Task GetNodesFromLink_Succeeds(string suffix, string folderLink)
     {
-      var nodes = Context.Client.GetNodesFromLink(new Uri(folderLink + suffix));
+      var nodes = await Context.Client.GetNodesFromLinkAsync(new Uri(folderLink + suffix));
 
       Assert.Equal(4, nodes.Count());
       INode node;
@@ -411,7 +411,7 @@ namespace CG.Web.MegaApiClient.Tests
         ]
       }";
 
-      var nodes = JsonConvert.DeserializeObject<GetNodesResponse>(data, new GetNodesResponseConverter(new byte[16])).Nodes;
+      var nodes = GetNodesResponse.Deserialize(data.Replace('\'', '"'), new byte[16]).Nodes;
 
       Assert.Equal(2, nodes.Length);
       Assert.NotNull(nodes[0].Name);

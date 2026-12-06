@@ -5,13 +5,15 @@
   using System.IO;
   using System.Linq;
   using System.Security.Cryptography;
+  using System.Threading;
+  using System.Threading.Tasks;
 
   using Cryptography;
 
   internal class MegaAesCtrStreamCrypter : MegaAesCtrStream
   {
     public MegaAesCtrStreamCrypter(Stream stream)
-      : base(stream, stream.Length, Mode.Crypt, Crypto.CreateAesKey(), Crypto.CreateAesKey().CopySubArray(8))
+      : base(stream, stream.Length, Mode.Crypt, Crypto.CreateAesKey(), Crypto.CreateAesKey().CopySubArray(8), leaveOpen: true)
     {
     }
 
@@ -37,8 +39,8 @@
   {
     private readonly byte[] _expectedMetaMac;
 
-    public MegaAesCtrStreamDecrypter(Stream stream, long streamLength, byte[] fileKey, byte[] iv, byte[] expectedMetaMac)
-      : base(stream, streamLength, Mode.Decrypt, fileKey, iv)
+    public MegaAesCtrStreamDecrypter(Stream stream, long streamLength, byte[]? fileKey, byte[]? iv, byte[]? expectedMetaMac)
+      : base(stream, streamLength, Mode.Decrypt, fileKey, iv, leaveOpen: false)
     {
       if (expectedMetaMac == null || expectedMetaMac.Length != 8)
       {
@@ -67,14 +69,16 @@
 
     private readonly Stream _stream;
     private readonly Mode _mode;
+    private readonly bool _leaveOpen;
     private readonly HashSet<long> _chunksPositionsCache;
     private readonly byte[] _counter = new byte[8];
+    private readonly byte[] _ivCounter = new byte[16];
     private readonly ICryptoTransform _encryptor;
     private long _currentCounter = 0; // Represents the next counter value to use.
     private byte[] _currentChunkMac = new byte[16];
     private byte[] _fileMac = new byte[16];
 
-    protected MegaAesCtrStream(Stream stream, long streamLength, Mode mode, byte[] fileKey, byte[] iv)
+    protected MegaAesCtrStream(Stream stream, long streamLength, Mode mode, byte[]? fileKey, byte[]? iv, bool leaveOpen)
     {
       if (fileKey == null || fileKey.Length != 16)
       {
@@ -89,8 +93,10 @@
       _stream = stream ?? throw new ArgumentNullException(nameof(stream));
       StreamLength = streamLength;
       _mode = mode;
+      _leaveOpen = leaveOpen;
       FileKey = fileKey;
       Iv = iv;
+      Array.Copy(Iv, _ivCounter, 8);
 
       ChunksPositions = GetChunksPositions(StreamLength).ToArray();
       _chunksPositionsCache = new HashSet<long>(ChunksPositions);
@@ -102,6 +108,11 @@
     {
       base.Dispose(disposing);
       _encryptor.Dispose();
+
+      if (disposing && !_leaveOpen)
+      {
+        _stream.Dispose();
+      }
     }
 
     protected enum Mode
@@ -135,22 +146,58 @@
 
     public override int Read(byte[] buffer, int offset, int count)
     {
-      if (_position == StreamLength)
+      count = GetReadCount(count);
+
+      // The data is read in the output buffer and processed in place
+      var inputLength = 0;
+      int read;
+      while (inputLength < count && (read = _stream.Read(buffer, offset + inputLength, count - inputLength)) > 0)
       {
-        return 0;
+        inputLength += read;
       }
 
+      return Process(buffer, offset, count, inputLength);
+    }
+
+    public override async Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+    {
+      count = GetReadCount(count);
+
+      // The data is read in the output buffer and processed in place
+      var inputLength = 0;
+      int read;
+      while (inputLength < count && (read = await _stream.ReadAsync(buffer, offset + inputLength, count - inputLength, cancellationToken).ConfigureAwait(false)) > 0)
+      {
+        inputLength += read;
+      }
+
+      return Process(buffer, offset, count, inputLength);
+    }
+
+    private int GetReadCount(int count)
+    {
       if (_position + count < StreamLength && count < 16)
       {
         throw new NotSupportedException($"Invalid '{nameof(count)}' argument. Minimal read operation must be greater than 16 bytes (except for last read operation).");
       }
 
       // Validate count boundaries
-      count = (_position + count < StreamLength)
+      return (_position + count < StreamLength)
         ? count - (count % 16) // Make count divisible by 16 for partial reads (as the minimal block is 16)
-        : count;
+        : (int)(StreamLength - _position);
+    }
 
-      for (var pos = _position; pos < Math.Min(_position + count, StreamLength); pos += 16)
+    private int Process(byte[] buffer, int offset, int count, int inputLength)
+    {
+      if (count == 0)
+      {
+        return 0;
+      }
+
+      // Missing data (the stream is shorter than expected) is processed as zeros
+      Array.Clear(buffer, offset + inputLength, count - inputLength);
+
+      for (var pos = _position; pos < _position + count; pos += 16)
       {
         // We are on a chunk bondary
         if (_chunksPositionsCache.Contains(pos))
@@ -171,38 +218,28 @@
 
         IncrementCounter();
 
-        // Iterate each AES 16 bytes block
-        var input = new byte[16];
-        var output = new byte[input.Length];
-        var inputLength = _stream.Read(input, 0, input.Length);
-        if (inputLength != input.Length)
-        {
-          // Sometimes, the stream is not finished but the read is not complete
-          inputLength += _stream.Read(input, inputLength, input.Length - inputLength);
-        }
-
         // Merge Iv and counter
-        var ivCounter = new byte[16];
-        Array.Copy(Iv, ivCounter, 8);
-        Array.Copy(_counter, 0, ivCounter, 8, 8);
+        Array.Copy(_counter, 0, _ivCounter, 8, 8);
 
-        var encryptedIvCounter = Crypto.EncryptAes(ivCounter, _encryptor);
+        var encryptedIvCounter = Crypto.EncryptAes(_ivCounter, _encryptor);
 
-        for (var inputPos = 0; inputPos < inputLength; inputPos++)
+        // Iterate each AES 16 bytes block
+        var blockOffset = (int)(pos - _position);
+        var blockLength = Math.Min(16, inputLength - blockOffset);
+        for (var blockPos = 0; blockPos < blockLength; blockPos++)
         {
-          output[inputPos] = (byte)(encryptedIvCounter[inputPos] ^ input[inputPos]);
-          _currentChunkMac[inputPos] ^= (_mode == Mode.Crypt) ? input[inputPos] : output[inputPos];
+          var bufferPos = offset + blockOffset + blockPos;
+          var input = buffer[bufferPos];
+          var output = (byte)(encryptedIvCounter[blockPos] ^ input);
+          buffer[bufferPos] = output;
+          _currentChunkMac[blockPos] ^= (_mode == Mode.Crypt) ? input : output;
         }
-
-        // Copy to buffer
-        Array.Copy(output, 0, buffer, (int)(offset + pos - _position), (int)Math.Min(output.Length, StreamLength - pos));
 
         // Crypt to current chunk mac
         _currentChunkMac = Crypto.EncryptAes(_currentChunkMac, _encryptor);
       }
 
-      var len = Math.Min(count, StreamLength - _position);
-      _position += len;
+      _position += count;
 
       // When stream is fully processed, we compute the last chunk
       if (_position == StreamLength)
@@ -219,7 +256,7 @@
         OnStreamRead();
       }
 
-      return (int)len;
+      return count;
     }
 
     public override void Flush()
@@ -277,7 +314,7 @@
       _fileMac = Crypto.EncryptAes(_fileMac, encryptor);
     }
 
-    private IEnumerable<long> GetChunksPositions(long size)
+    private static IEnumerable<long> GetChunksPositions(long size)
     {
       yield return 0;
 

@@ -3,10 +3,11 @@
   using System;
   using System.IO;
   using System.Threading;
+  using System.Threading.Tasks;
 
   public class CancellableStream : Stream
   {
-    private Stream _stream;
+    private readonly Stream _stream;
     private readonly CancellationToken _cancellationToken;
 
     public CancellableStream(Stream stream, CancellationToken cancellationToken)
@@ -78,6 +79,20 @@
       return _stream.Read(buffer, offset, count);
     }
 
+    public override async Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+    {
+      _cancellationToken.ThrowIfCancellationRequested();
+      if (cancellationToken == _cancellationToken || !cancellationToken.CanBeCanceled)
+      {
+        return await _stream.ReadAsync(buffer, offset, count, _cancellationToken).ConfigureAwait(false);
+      }
+
+      using (var cancellationTokenSource = CancellationTokenSource.CreateLinkedTokenSource(_cancellationToken, cancellationToken))
+      {
+        return await _stream.ReadAsync(buffer, offset, count, cancellationTokenSource.Token).ConfigureAwait(false);
+      }
+    }
+
     public override long Seek(long offset, SeekOrigin origin)
     {
       _cancellationToken.ThrowIfCancellationRequested();
@@ -100,8 +115,7 @@
     {
       if (disposing)
       {
-        _stream?.Dispose();
-        _stream = null;
+        _stream.Dispose();
       }
     }
   }

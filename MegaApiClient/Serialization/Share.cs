@@ -2,9 +2,9 @@
 {
   using System;
   using System.Collections.Generic;
-  using System.Diagnostics;
   using CG.Web.MegaApiClient.Cryptography;
-  using Newtonsoft.Json;
+  using System.Text.Json;
+  using System.Text.Json.Serialization;
 
   [JsonConverter(typeof(ShareDataConverter))]
   internal class ShareData
@@ -17,7 +17,7 @@
       _items = new List<ShareDataItem>();
     }
 
-    public string NodeId { get; private set; }
+    public string NodeId { get; set; }
 
     public IEnumerable<ShareDataItem> Items => _items;
 
@@ -35,44 +35,39 @@
 
     public class ShareDataItem
     {
-      public string NodeId { get; set; }
+      public string NodeId { get; set; } = null!;
 
-      public byte[] Data { get; set; }
+      public byte[] Data { get; set; } = null!;
 
-      public byte[] Key { get; set; }
+      public byte[] Key { get; set; } = null!;
     }
   }
 
-  internal class ShareDataConverter : JsonConverter
+  internal class ShareDataConverter : JsonConverter<ShareData>
   {
-    public override void WriteJson(JsonWriter writer, object value, JsonSerializer serializer)
+    public override void Write(Utf8JsonWriter writer, ShareData value, JsonSerializerOptions options)
     {
-      if (!(value is ShareData data))
-      {
-        throw new ArgumentException("invalid data to serialize");
-      }
-
       writer.WriteStartArray();
 
       writer.WriteStartArray();
-      writer.WriteValue(data.NodeId);
+      writer.WriteStringValue(value.NodeId);
       writer.WriteEndArray();
 
       writer.WriteStartArray();
-      foreach (var item in data.Items)
+      foreach (var item in value.Items)
       {
-        writer.WriteValue(item.NodeId);
+        writer.WriteStringValue(item.NodeId);
       }
 
       writer.WriteEndArray();
 
       writer.WriteStartArray();
       var counter = 0;
-      foreach (var item in data.Items)
+      foreach (var item in value.Items)
       {
-        writer.WriteValue(0);
-        writer.WriteValue(counter++);
-        writer.WriteValue(Crypto.EncryptKey(item.Data, item.Key).ToBase64());
+        writer.WriteNumberValue(0);
+        writer.WriteNumberValue(counter++);
+        writer.WriteStringValue(Crypto.EncryptKey(item.Data, item.Key).ToBase64());
       }
 
       writer.WriteEndArray();
@@ -80,18 +75,12 @@
       writer.WriteEndArray();
     }
 
-    public override object ReadJson(JsonReader reader, Type objectType, object existingValue, JsonSerializer serializer)
+    public override ShareData Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
-      throw new NotImplementedException();
-    }
-
-    public override bool CanConvert(Type objectType)
-    {
-      return objectType == typeof(ShareData);
+      throw new NotSupportedException();
     }
   }
 
-  [DebuggerDisplay("Id: {Id} / Key: {Key}")]
   internal class SharedKey
   {
     public SharedKey(string id, string key)
@@ -100,10 +89,10 @@
       Key = key;
     }
 
-    [JsonProperty("h")]
-    public string Id { get; private set; }
+    [JsonPropertyName("h")]
+    public string Id { get; set; }
 
-    [JsonProperty("k")]
-    public string Key { get; private set; }
+    [JsonPropertyName("k")]
+    public string Key { get; set; }
   }
 }
