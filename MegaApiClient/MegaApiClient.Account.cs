@@ -197,19 +197,14 @@
       EnsureLoggedOut();
       _authenticatedLogin = false;
 
-      var random = new Random();
-
       // Generate random master key
-      _masterKey = new byte[16];
-      random.NextBytes(_masterKey);
+      _masterKey = Crypto.CreateAesKey();
 
       // Generate a random password used to encrypt the master key
-      var passwordAesKey = new byte[16];
-      random.NextBytes(passwordAesKey);
+      var passwordAesKey = Crypto.CreateAesKey();
 
       // Generate a random session challenge
-      var sessionChallenge = new byte[16];
-      random.NextBytes(sessionChallenge);
+      var sessionChallenge = Crypto.CreateAesKey();
 
       var encryptedMasterKey = Crypto.EncryptAes(_masterKey, passwordAesKey);
 
