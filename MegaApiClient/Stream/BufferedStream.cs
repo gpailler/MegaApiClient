@@ -155,6 +155,15 @@ namespace CG.Web.MegaApiClient
 
     public override void Write(byte[] buffer, int offset, int count) => throw new NotImplementedException();
 
+    protected override void Dispose(bool disposing)
+    {
+      base.Dispose(disposing);
+      if (disposing)
+      {
+        _innerStream.Dispose();
+      }
+    }
+
     public override bool CanRead => true;
     public override bool CanSeek => false;
     public override bool CanWrite => false;

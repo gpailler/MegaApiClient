@@ -10,12 +10,14 @@
     private readonly Stream _baseStream;
     private readonly IProgress<double>? _progress;
     private readonly long _reportProgressChunkSize;
+    private readonly bool _leaveOpen;
 
     private long _chunkSize;
 
-    public ProgressionStream(Stream baseStream, IProgress<double>? progress, long reportProgressChunkSize)
+    public ProgressionStream(Stream baseStream, IProgress<double>? progress, long reportProgressChunkSize, bool leaveOpen = true)
     {
       _baseStream = baseStream;
+      _leaveOpen = leaveOpen;
       _progress = progress;
       _reportProgressChunkSize = reportProgressChunkSize;
     }
@@ -44,6 +46,10 @@
     protected override void Dispose(bool disposing)
     {
       base.Dispose(disposing);
+      if (disposing && !_leaveOpen)
+      {
+        _baseStream.Dispose();
+      }
 
       // Report 100% progress only if it was not already sent
       if (_chunkSize != 0)

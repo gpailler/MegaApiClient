@@ -107,6 +107,12 @@
     {
       base.Dispose(disposing);
       _encryptor.Dispose();
+
+      // The stream to encrypt belongs to the caller, the stream to decrypt was opened by the library
+      if (disposing && _mode == Mode.Decrypt)
+      {
+        _stream.Dispose();
+      }
     }
 
     protected enum Mode

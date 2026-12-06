@@ -422,7 +422,7 @@
 
       if (progress != null)
       {
-        resultStream = new ProgressionStream(resultStream, progress, _options.ReportProgressChunkSize);
+        resultStream = new ProgressionStream(resultStream, progress, _options.ReportProgressChunkSize, leaveOpen: false);
       }
 
       return resultStream;
