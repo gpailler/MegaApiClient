@@ -241,6 +241,7 @@
       // Reset values retrieved by Login methods
       _masterKey = null;
       _sessionId = null;
+      _trashNode = null;
       ResetKeysAttribute();
     }
 

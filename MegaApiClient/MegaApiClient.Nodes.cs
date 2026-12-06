@@ -81,6 +81,12 @@
 
       if (moveToTrash)
       {
+        if (_trashNode == null)
+        {
+          // The trash is known once the nodes have been retrieved
+          await GetNodesAsync().ConfigureAwait(false);
+        }
+
         await MoveAsync(node, _trashNode!).ConfigureAwait(false);
       }
       else
