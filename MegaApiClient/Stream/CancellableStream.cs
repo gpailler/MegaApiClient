@@ -82,6 +82,11 @@
     public override async Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
     {
       _cancellationToken.ThrowIfCancellationRequested();
+      if (cancellationToken == _cancellationToken || !cancellationToken.CanBeCanceled)
+      {
+        return await _stream.ReadAsync(buffer, offset, count, _cancellationToken).ConfigureAwait(false);
+      }
+
       using (var cancellationTokenSource = CancellationTokenSource.CreateLinkedTokenSource(_cancellationToken, cancellationToken))
       {
         return await _stream.ReadAsync(buffer, offset, count, cancellationTokenSource.Token).ConfigureAwait(false);

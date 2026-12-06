@@ -37,10 +37,9 @@
         throw new ArgumentNullException("outputFile");
       }
 
-      using (var stream = await DownloadAsync(node, null, cancellationToken).ConfigureAwait(false))
-      using (var progressionStream = new ProgressionStream(stream, progress, _options.ReportProgressChunkSize))
+      using (var stream = await DownloadAsync(node, progress, cancellationToken).ConfigureAwait(false))
       {
-        await SaveStreamAsync(progressionStream, outputFile, cancellationToken.GetValueOrDefault()).ConfigureAwait(false);
+        await SaveStreamAsync(stream, outputFile, cancellationToken.GetValueOrDefault()).ConfigureAwait(false);
       }
     }
 
@@ -68,10 +67,9 @@
         throw new ArgumentNullException("outputFile");
       }
 
-      using (var stream = await DownloadAsync(uri, null, cancellationToken).ConfigureAwait(false))
-      using (var progressionStream = new ProgressionStream(stream, progress, _options.ReportProgressChunkSize))
+      using (var stream = await DownloadAsync(uri, progress, cancellationToken).ConfigureAwait(false))
       {
-        await SaveStreamAsync(progressionStream, outputFile, cancellationToken.GetValueOrDefault()).ConfigureAwait(false);
+        await SaveStreamAsync(stream, outputFile, cancellationToken.GetValueOrDefault()).ConfigureAwait(false);
       }
     }
 
@@ -235,6 +233,8 @@
         stream = new CancellableStream(stream, token);
       }
 
+      // The encrypted stream is read by blocks of 16 bytes
+      var readSize = Math.Max(16, _options.BufferSize - (_options.BufferSize % 16));
       var completionHandle = string.Empty;
       var attempt = 0;
       while (_options.ComputeApiRequestRetryWaitDelay(++attempt, out var retryDelay))
@@ -255,7 +255,17 @@
 
             var chunkSize = chunksSizesToUpload[i];
             var chunkBuffer = new byte[chunkSize];
-            await encryptedStream.ReadAsync(chunkBuffer, 0, chunkSize, token).ConfigureAwait(false);
+
+            // The chunk is read by slices to report a regular progression
+            int read;
+            for (var chunkPosition = 0; chunkPosition < chunkSize; chunkPosition += read)
+            {
+              read = await encryptedStream.ReadAsync(chunkBuffer, chunkPosition, Math.Min(readSize, chunkSize - chunkPosition), token).ConfigureAwait(false);
+              if (read == 0)
+              {
+                break;
+              }
+            }
 
             using (var chunkStream = new MemoryStream(chunkBuffer))
             {
@@ -411,9 +421,18 @@
       var token = cancellationToken.GetValueOrDefault();
       var downloadResponse = await RequestAsync<DownloadUrlResponse>(downloadRequest, token).ConfigureAwait(false);
 
-      Stream dataStream = new BufferedStream(await _webClient.GetRequestRawAsync(new Uri(downloadResponse.Url), token).ConfigureAwait(false));
+      var dataStream = await _webClient.GetRequestRawAsync(new Uri(downloadResponse.Url), token).ConfigureAwait(false);
 
-      Stream resultStream = new MegaAesCtrStreamDecrypter(dataStream, downloadResponse.Size, key, iv, metaMac);
+      Stream resultStream;
+      try
+      {
+        resultStream = new MegaAesCtrStreamDecrypter(dataStream, downloadResponse.Size, key, iv, metaMac);
+      }
+      catch
+      {
+        dataStream.Dispose();
+        throw;
+      }
 
       if (cancellationToken.HasValue)
       {
