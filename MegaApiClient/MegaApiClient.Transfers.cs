@@ -221,11 +221,21 @@
 
       using (var progressionStream = new ProgressionStream(stream, progress, _options.ReportProgressChunkSize))
       {
-        return await UploadCoreAsync(progressionStream, name, parent, modificationDate, cancellationToken).ConfigureAwait(false);
+        try
+        {
+          return await UploadCoreAsync(progressionStream, stream, name, parent, modificationDate, cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+          // The upload is not complete even if the stream was read to the end
+          progressionStream.Abort();
+          throw;
+        }
       }
     }
 
-    private async Task<INode> UploadCoreAsync(Stream stream, string name, INode parent, DateTime? modificationDate, CancellationToken? cancellationToken)
+    // stream reports the progression of the upload, sourceStream is the stream given by the caller
+    private async Task<INode> UploadCoreAsync(Stream stream, Stream sourceStream, string name, INode parent, DateTime? modificationDate, CancellationToken? cancellationToken)
     {
       var token = cancellationToken.GetValueOrDefault();
       if (cancellationToken.HasValue)
@@ -244,6 +254,7 @@
         var uploadResponse = await RequestAsync<UploadUrlResponse>(uploadRequest, token).ConfigureAwait(false);
 
         var apiResult = ApiResultCode.Ok;
+        var isFailureReported = false;
         using (var encryptedStream = new MegaAesCtrStreamCrypter(stream))
         {
           long chunkStartPosition = 0;
@@ -290,6 +301,7 @@
               {
                 apiResult = ApiResultCode.RequestFailedRetry;
                 ApiRequestFailed?.Invoke(this, new ApiRequestFailedEventArgs(uri, attempt, retryDelay, apiResult, ex));
+                isFailureReported = true;
 
                 break;
               }
@@ -298,7 +310,10 @@
 
           if (apiResult != ApiResultCode.Ok)
           {
-            ApiRequestFailed?.Invoke(this, new ApiRequestFailedEventArgs(uri, attempt, retryDelay, apiResult, completionHandle));
+            if (!isFailureReported)
+            {
+              ApiRequestFailed?.Invoke(this, new ApiRequestFailedEventArgs(uri, attempt, retryDelay, apiResult, completionHandle));
+            }
 
             if (apiResult == ApiResultCode.RequestFailedRetry || apiResult == ApiResultCode.RequestFailedPermanetly || apiResult == ApiResultCode.TooManyRequests)
             {
@@ -314,8 +329,8 @@
             throw new ApiException(apiResult);
           }
 
-          // Encrypt attributes
-          var cryptedAttributes = Crypto.EncryptAttributes(new Attributes(name, stream, modificationDate), encryptedStream.FileKey);
+          // Encrypt attributes (the fingerprint reads the source again: it must not be reported as progression)
+          var cryptedAttributes = Crypto.EncryptAttributes(new Attributes(name, sourceStream, modificationDate), encryptedStream.FileKey);
 
           // Compute the file key
           var fileKey = new byte[32];

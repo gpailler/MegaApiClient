@@ -13,6 +13,8 @@
     private readonly bool _leaveOpen;
 
     private long _chunkSize;
+    private bool _isCompleted;
+    private bool _isAborted;
 
     public ProgressionStream(Stream baseStream, IProgress<double>? progress, long reportProgressChunkSize, bool leaveOpen = true)
     {
@@ -38,6 +40,14 @@
       return bytesRead;
     }
 
+    /// <summary>
+    /// The operation reading the stream failed: the end of the progression is not reported
+    /// </summary>
+    public void Abort()
+    {
+      _isAborted = true;
+    }
+
     public override void Write(byte[] buffer, int offset, int count)
     {
       _baseStream.Write(buffer, offset, count);
@@ -51,8 +61,8 @@
         _baseStream.Dispose();
       }
 
-      // Report 100% progress only if it was not already sent
-      if (_chunkSize != 0)
+      // Report 100% progress only if it was not already sent and if the stream was read to the end
+      if (_chunkSize != 0 && _isCompleted && !_isAborted)
       {
         _progress?.Report(100);
       }
@@ -93,11 +103,16 @@
 
     private void ReportProgress(int count)
     {
+      var position = Position;
+      var length = Length;
+      _isCompleted = position >= length;
+
+      // The end of the progression is reported when the stream is disposed
       _chunkSize += count;
-      if (_chunkSize >= _reportProgressChunkSize)
+      if (_chunkSize >= _reportProgressChunkSize && !_isCompleted)
       {
         _chunkSize = 0;
-        _progress?.Report(Position / (double)Length * 100);
+        _progress?.Report(position / (double)length * 100);
       }
     }
   }
