@@ -53,7 +53,7 @@
       {
         // Share keys coming from the ^!keys attribute replace the ones returned with the nodes
         var mergedSharedKeys = additionalSharedKeys.ToList();
-        mergedSharedKeys.AddRange(sharedKeys.Where(x => mergedSharedKeys.All(y => y.Id != x.Id)).ToList());
+        mergedSharedKeys.AddRange(sharedKeys.Where(x => mergedSharedKeys.All(y => y.Id != x.Id)).ToArray());
         sharedKeys = mergedSharedKeys;
       }
 
@@ -61,15 +61,15 @@
 
       var nodesData = data.Nodes ?? new NodeData[0];
       var masterKeyHandle = folderLink ? GetRootNodeId(nodesData) : null;
-      var nodes = nodesData.Select(x => new Node(x, masterKey, sharedKeys, masterKeyHandle)).ToArray();
 
-      UnsupportedNodes = nodes.Where(x => x.EmptyKey).ToArray();
-      Nodes = nodes.Where(x => !x.EmptyKey).ToArray();
+      // The nodes without key cannot be used
+      Nodes = nodesData
+        .Select(x => new Node(x, masterKey, sharedKeys, masterKeyHandle))
+        .Where(x => !x.EmptyKey)
+        .ToArray();
     }
 
     public Node[] Nodes { get; }
-
-    public Node[] UnsupportedNodes { get; }
 
     public List<SharedKey> SharedKeys { get; }
 

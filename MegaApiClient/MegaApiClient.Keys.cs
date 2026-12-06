@@ -58,7 +58,7 @@ namespace CG.Web.MegaApiClient
 
     private static HashSet<string> GetUnknownShareKeys(GetNodesResponse response)
     {
-      var knownShareKeys = (response.SharedKeys ?? Enumerable.Empty<SharedKey>()).Select(x => x.Id);
+      var knownShareKeys = response.SharedKeys.Select(x => x.Id);
 
       // The key of a node is encrypted with the key of a user (the handle is a user id)
       // or with a share key (the handle is the id of the shared node)

@@ -13,8 +13,6 @@
   {
     private static readonly Regex s_fileAttributeRegex = new Regex(@"(?<id>\d+):(?<type>\d+)\*(?<handle>[a-zA-Z0-9-_]+)");
 
-    private byte[]? _masterKey;
-    private readonly List<SharedKey>? _sharedKeys;
     private readonly string? _masterKeyHandle;
 
     /// <param name="data">Node returned by Mega</param>
@@ -24,10 +22,8 @@
     /// Handle of the key of the node encrypted with the master key, when the master key is
     /// the key of a folder link (or null)
     /// </param>
-    public Node(NodeData data, byte[] masterKey, List<SharedKey>? sharedKeys, string? masterKeyHandle = null)
+    public Node(NodeData data, byte[] masterKey, List<SharedKey> sharedKeys, string? masterKeyHandle = null)
     {
-      _masterKey = masterKey;
-      _sharedKeys = sharedKeys;
       _masterKeyHandle = masterKeyHandle;
 
       Id = data.Id;
@@ -35,14 +31,19 @@
       Owner = data.Owner;
       Type = data.Type;
       Size = data.Size;
-      SharingId = data.SharingId;
-      SharingKey = data.SharingKey;
-      SerializedCreationDate = data.CreationDate;
-      SerializedAttributes = data.Attributes;
+      CreationDate = data.CreationDate.ToDateTime();
       SerializedKey = data.Key;
-      SerializedFileAttributes = data.FileAttributes;
 
-      Initialize();
+      // Add key from incoming sharing.
+      if (data.SharingKey != null && sharedKeys.Any(x => x.Id == Id) == false)
+      {
+        sharedKeys.Add(new SharedKey(Id, data.SharingKey));
+      }
+
+      if (Type == NodeType.File || Type == NodeType.Directory)
+      {
+        DecryptKeyAndAttributes(data, masterKey, sharedKeys);
+      }
     }
 
     internal Node(string id, DownloadUrlResponse downloadResponse, byte[] key, byte[]? iv, byte[]? metaMac)
@@ -81,10 +82,6 @@
 
     public IFileAttribute[]? FileAttributes { get; private set; }
 
-    internal string? SharingId { get; private set; }
-
-    internal string? SharingKey { get; private set; }
-
     internal bool EmptyKey { get; private set; }
 
     #endregion
@@ -105,13 +102,7 @@
 
     #region Data returned by Mega
 
-    private long SerializedCreationDate { get; set; }
-
-    private string? SerializedAttributes { get; set; }
-
     internal string? SerializedKey { get; private set; }
-
-    private string? SerializedFileAttributes { get; set; }
 
     /// <summary>
     /// Length of the id of a node (the id of a user is longer)
@@ -131,99 +122,83 @@
       return serializedKey.Substring(0, Math.Max(0, serializedKey.IndexOf(":", StringComparison.Ordinal)));
     }
 
-    private void Initialize()
+    private void DecryptKeyAndAttributes(NodeData data, byte[] masterKey, List<SharedKey> sharedKeys)
     {
-      // Add key from incoming sharing.
-      if (SharingKey != null && _sharedKeys!.Any(x => x.Id == Id) == false)
+      // Check if file is not yet decrypted
+      if (string.IsNullOrEmpty(SerializedKey))
       {
-        _sharedKeys!.Add(new SharedKey(Id, SharingKey));
+        EmptyKey = true;
+
+        return;
       }
 
-      CreationDate = SerializedCreationDate.ToDateTime();
+      // There are cases where the SerializedKey property contains multiple keys separated with /
+      // This can occur when a folder is shared and the parent is shared too.
+      // Both keys are working so we use the first one, except when it is encrypted with
+      // an unknown share key (the one encrypted with a known share key is used instead)
+      var serializedKeys = SerializedKey!.Split('/');
+      var sharedSerializedKey = serializedKeys.FirstOrDefault(x => sharedKeys.Any(y => y.Id == GetKeyHandle(x)));
+      var serializedKey = sharedSerializedKey != null && GetKeyHandle(serializedKeys[0]).Length == IdLength
+        ? sharedSerializedKey
+        : serializedKeys[0];
 
-      if (Type == NodeType.File || Type == NodeType.Directory)
+      if (_masterKeyHandle != null)
       {
-        // Check if file is not yet decrypted
-        if (string.IsNullOrEmpty(SerializedKey))
+        // Mega returns a key for every share containing the node:
+        // only the one of the folder link can be decrypted with the key of the link
+        sharedSerializedKey = null;
+        serializedKey = serializedKeys.FirstOrDefault(x => GetKeyHandle(x) == _masterKeyHandle) ?? serializedKeys[0];
+      }
+
+      var splitPosition = serializedKey.IndexOf(":", StringComparison.Ordinal);
+      var encryptedKey = serializedKey.Substring(splitPosition + 1).FromBase64();
+
+      // If node is shared, we need to retrieve shared masterkey
+      var handle = serializedKey.Substring(0, splitPosition);
+      var sharedKey = sharedKeys.FirstOrDefault(x => x.Id == handle);
+      if (sharedKey != null)
+      {
+        masterKey = Crypto.DecryptKey(sharedKey.Key.FromBase64(), masterKey);
+        if (Type == NodeType.Directory)
         {
-          EmptyKey = true;
-
-          return;
-        }
-
-        // There are cases where the SerializedKey property contains multiple keys separated with /
-        // This can occur when a folder is shared and the parent is shared too.
-        // Both keys are working so we use the first one, except when it is encrypted with
-        // an unknown share key (the one encrypted with a known share key is used instead)
-        var serializedKeys = SerializedKey!.Split('/');
-        var sharedSerializedKey = _sharedKeys == null
-          ? null
-          : serializedKeys.FirstOrDefault(x => _sharedKeys.Any(y => y.Id == GetKeyHandle(x)));
-        var serializedKey = sharedSerializedKey != null && GetKeyHandle(serializedKeys[0]).Length == IdLength
-          ? sharedSerializedKey
-          : serializedKeys[0];
-
-        if (_masterKeyHandle != null)
-        {
-          // Mega returns a key for every share containing the node:
-          // only the one of the folder link can be decrypted with the key of the link
-          sharedSerializedKey = null;
-          serializedKey = serializedKeys.FirstOrDefault(x => GetKeyHandle(x) == _masterKeyHandle) ?? serializedKeys[0];
-        }
-
-        var splitPosition = serializedKey.IndexOf(":", StringComparison.Ordinal);
-        var encryptedKey = serializedKey.Substring(splitPosition + 1).FromBase64();
-
-        // If node is shared, we need to retrieve shared masterkey
-        if (_sharedKeys != null)
-        {
-          var handle = serializedKey.Substring(0, splitPosition);
-          var sharedKey = _sharedKeys.FirstOrDefault(x => x.Id == handle);
-          if (sharedKey != null)
-          {
-            _masterKey = Crypto.DecryptKey(sharedKey.Key.FromBase64(), _masterKey!);
-            if (Type == NodeType.Directory)
-            {
-              SharedKey = _masterKey;
-            }
-            else
-            {
-              SharedKey = Crypto.DecryptKey(encryptedKey, _masterKey);
-            }
-          }
-        }
-
-        if (encryptedKey.Length != 16 && encryptedKey.Length != 32)
-        {
-          // Invalid key size
-          return;
-        }
-
-        FullKey = Crypto.DecryptKey(encryptedKey, _masterKey!);
-
-        if (SharedKey == null && sharedSerializedKey != null)
-        {
-          // Node of the user which is also shared
-          var sharedKey = _sharedKeys!.First(x => x.Id == GetKeyHandle(sharedSerializedKey));
-          SharedKey = Type == NodeType.Directory ? Crypto.DecryptKey(sharedKey.Key.FromBase64(), _masterKey!) : FullKey;
-        }
-
-        if (Type == NodeType.File)
-        {
-          Crypto.GetPartsFromDecryptedKey(FullKey, out var iv, out var metaMac, out var fileKey);
-
-          Iv = iv;
-          MetaMac = metaMac;
-          Key = fileKey;
+          SharedKey = masterKey;
         }
         else
         {
-          Key = FullKey;
+          SharedKey = Crypto.DecryptKey(encryptedKey, masterKey);
         }
-
-        Attributes = Crypto.DecryptAttributes(SerializedAttributes!.FromBase64(), Key);
-        FileAttributes = DeserializeFileAttributes(SerializedFileAttributes);
       }
+
+      if (encryptedKey.Length != 16 && encryptedKey.Length != 32)
+      {
+        // Invalid key size
+        return;
+      }
+
+      FullKey = Crypto.DecryptKey(encryptedKey, masterKey);
+
+      if (SharedKey == null && sharedSerializedKey != null)
+      {
+        // Node of the user which is also shared
+        var userSharedKey = sharedKeys.First(x => x.Id == GetKeyHandle(sharedSerializedKey));
+        SharedKey = Type == NodeType.Directory ? Crypto.DecryptKey(userSharedKey.Key.FromBase64(), masterKey) : FullKey;
+      }
+
+      if (Type == NodeType.File)
+      {
+        Crypto.GetPartsFromDecryptedKey(FullKey, out var iv, out var metaMac, out var fileKey);
+
+        Iv = iv;
+        MetaMac = metaMac;
+        Key = fileKey;
+      }
+      else
+      {
+        Key = FullKey;
+      }
+
+      Attributes = Crypto.DecryptAttributes(data.Attributes!.FromBase64(), Key);
+      FileAttributes = DeserializeFileAttributes(data.FileAttributes);
     }
 
     #endregion

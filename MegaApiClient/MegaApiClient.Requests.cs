@@ -50,7 +50,7 @@
       // Mega expects an array of requests
       var dataRequest = "[" + JsonSerializer.Serialize(request, request.GetType(), MegaJsonContext.Instance) + "]";
       var uri = GenerateUrl(request.QueryArguments);
-      string? data = null;
+      TResponse? data = null;
       var attempt = 0;
       var apiCode = ApiResultCode.Ok;
       string? hashcash = null;
@@ -59,7 +59,7 @@
       {
         var dataResult = await _webClient.PostRequestJsonAsync(uri, dataRequest, hashcash, cancellationToken).ConfigureAwait(false);
 
-        data = ParseResponse(dataResult, out var responseCode, out var challenge);
+        data = ParseResponse<TResponse>(dataResult, out var responseCode, out var challenge);
         if (responseCode != null)
         {
           apiCode = responseCode.Value;
@@ -105,9 +105,7 @@
         throw new ApiException(apiCode);
       }
 
-      return (typeof(TResponse) == typeof(string))
-        ? (data as TResponse)!
-        : (TResponse)JsonSerializer.Deserialize(data!, typeof(TResponse), MegaJsonContext.Instance)!;
+      return data!;
     }
 
     private void OnApiRequestFailed(ApiRequestFailedEventArgs e)
@@ -141,8 +139,9 @@
     /// <param name="dataResult">Data returned by Mega</param>
     /// <param name="responseCode">The code returned by Mega, or null when a response is returned instead</param>
     /// <param name="hashcashChallenge">The challenge to solve when the code is <see cref="ApiResultCode.HashcashRequired" /></param>
-    /// <returns>The serialized response of the request</returns>
-    private static string? ParseResponse(string dataResult, out ApiResultCode? responseCode, out string? hashcashChallenge)
+    /// <returns>The response of the request (the serialized response when a string is expected)</returns>
+    private static TResponse? ParseResponse<TResponse>(string dataResult, out ApiResultCode? responseCode, out string? hashcashChallenge)
+        where TResponse : class
     {
       responseCode = ApiResultCode.RequestFailedRetry;
       hashcashChallenge = null;
@@ -162,7 +161,7 @@
 
           case JsonValueKind.Number:
             responseCode = (ApiResultCode)root.GetInt32();
-            return root.GetRawText();
+            return root.GetRawText() as TResponse;
 
           case JsonValueKind.Array when root[0].ValueKind == JsonValueKind.Number:
             responseCode = (ApiResultCode)root[0].GetInt32();
@@ -171,14 +170,19 @@
               hashcashChallenge = root[1].GetString();
             }
 
-            return root[0].GetRawText();
+            return root[0].GetRawText() as TResponse;
 
           default:
             responseCode = null;
             var response = root[0];
 
+            if (typeof(TResponse) != typeof(string))
+            {
+              return (TResponse?)response.Deserialize(typeof(TResponse), MegaJsonContext.Instance);
+            }
+
             // A response made of a single string is returned without its quotes
-            return response.ValueKind == JsonValueKind.String ? response.GetString() : response.GetRawText();
+            return (response.ValueKind == JsonValueKind.String ? response.GetString() : response.GetRawText()) as TResponse;
         }
       }
     }

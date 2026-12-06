@@ -163,13 +163,20 @@
     /// <exception cref="NotSupportedException">Already logged in</exception>
     public Task LoginAsync(LogonSessionToken logonSessionToken)
     {
-      EnsureLoggedOut();
-      _authenticatedLogin = true;
+      try
+      {
+        EnsureLoggedOut();
+        _authenticatedLogin = true;
 
-      _sessionId = logonSessionToken.SessionId;
-      _masterKey = logonSessionToken.MasterKey;
+        _sessionId = logonSessionToken.SessionId;
+        _masterKey = logonSessionToken.MasterKey;
 
-      return Task.CompletedTask;
+        return Task.CompletedTask;
+      }
+      catch (Exception ex)
+      {
+        return Task.FromException(ex);
+      }
     }
 
     /// <summary>

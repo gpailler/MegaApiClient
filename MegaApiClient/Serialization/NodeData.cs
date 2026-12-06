@@ -34,9 +34,6 @@
     [JsonPropertyName("fa")]
     public string? FileAttributes { get; set; }
 
-    [JsonPropertyName("su")]
-    public string? SharingId { get; set; }
-
     [JsonPropertyName("sk")]
     public string? SharingKey { get; set; }
   }
