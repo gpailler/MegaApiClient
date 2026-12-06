@@ -40,6 +40,34 @@ namespace CG.Web.MegaApiClient.Tests
       Assert.True(httpStream.Disposed);
     }
 
+    [Fact]
+    public async Task DownloadFileAttribute_NodeWithoutFileAttributes_ReturnsNull()
+    {
+      var client = new MegaApiClient(new Mock<IWebClient>().Object);
+      await client.LoginAsync(new MegaApiClient.LogonSessionToken("sessionId", new byte[16]));
+
+      // Node which could not be decrypted
+      var node = new Mock<INode>();
+      node.As<INodeCrypto>();
+      node.SetupGet(x => x.Type).Returns(NodeType.File);
+      node.SetupGet(x => x.FileAttributes).Returns((IFileAttribute[])null);
+
+      Assert.Null(await client.DownloadFileAttributeAsync(node.Object, FileAttributeType.Thumbnail));
+    }
+
+    [Fact]
+    public async Task Rename_NodeWithoutKey_Throws()
+    {
+      var client = new MegaApiClient(new Mock<IWebClient>().Object);
+      await client.LoginAsync(new MegaApiClient.LogonSessionToken("sessionId", new byte[16]));
+
+      var node = new Mock<INode>();
+      node.As<INodeCrypto>();
+      node.SetupGet(x => x.Type).Returns(NodeType.File);
+
+      await Assert.ThrowsAsync<ArgumentException>(() => client.RenameAsync(node.Object, "name"));
+    }
+
     private class DisposableStream : MemoryStream
     {
       public bool Disposed { get; private set; }

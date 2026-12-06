@@ -315,9 +315,20 @@
         throw new ArgumentException("node must implement INodeCrypto");
       }
 
+      if (node is PublicNode)
+      {
+        // The nodes of a folder link are read-only
+        throw new ApiException(ApiResultCode.AccessDenied);
+      }
+
+      if (!(node is Node { Attributes: not null } decryptedNode) || nodeCrypto.Key == null)
+      {
+        throw new ArgumentException("node cannot be renamed (its key is not available)");
+      }
+
       EnsureLoggedIn();
 
-      var encryptedAttributes = Crypto.EncryptAttributes(new Attributes(newName, ((Node)node).Attributes!), nodeCrypto.Key!);
+      var encryptedAttributes = Crypto.EncryptAttributes(new Attributes(newName, decryptedNode.Attributes), nodeCrypto.Key);
       await RequestAsync(new RenameRequest(node, encryptedAttributes.ToBase64())).ConfigureAwait(false);
       var nodes = await GetNodesAsync().ConfigureAwait(false);
 

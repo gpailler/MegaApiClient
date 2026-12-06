@@ -388,7 +388,8 @@
 
       EnsureLoggedIn();
 
-      var fileAttribute = node.FileAttributes!.FirstOrDefault(_ => _.Type == fileAttributeType);
+      // A node which cannot be decrypted has no file attribute
+      var fileAttribute = node.FileAttributes?.FirstOrDefault(_ => _.Type == fileAttributeType);
       if (fileAttribute == null)
       {
         return null;
