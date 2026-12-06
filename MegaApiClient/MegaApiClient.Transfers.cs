@@ -12,6 +12,7 @@
   public partial class MegaApiClient
   {
     private const int FileBufferSize = 4096;
+    private const int MaxChunksPackSize = 1024 * 1024 * 1024;
 
     /// <summary>
     /// Download a specified node and save it to the specified file
@@ -258,7 +259,7 @@
         using (var encryptedStream = new MegaAesCtrStreamCrypter(stream))
         {
           long chunkStartPosition = 0;
-          var chunksSizesToUpload = ComputeChunksSizesToUpload(encryptedStream.ChunksPositions, encryptedStream.Length).ToArray();
+          var chunksSizesToUpload = ComputeChunksSizesToUpload(encryptedStream.ChunksPositions, encryptedStream.Length, _options.ChunksPackSize).ToArray();
           Uri? uri = null;
           for (var i = 0; i < chunksSizesToUpload.Length; i++)
           {
@@ -470,8 +471,12 @@
       }
     }
 
-    private IEnumerable<int> ComputeChunksSizesToUpload(long[] chunksPositions, long streamLength)
+    internal static IEnumerable<int> ComputeChunksSizesToUpload(long[] chunksPositions, long streamLength, int chunksPackSize)
     {
+      // A pack is sent from a single buffer: its size is limited even when everything
+      // should be uploaded in a single request
+      var packSize = chunksPackSize == -1 ? MaxChunksPackSize : Math.Min(chunksPackSize, MaxChunksPackSize);
+
       for (var i = 0; i < chunksPositions.Length; i++)
       {
         var currentChunkPosition = chunksPositions[i];
@@ -480,7 +485,7 @@
           : chunksPositions[i + 1];
 
         // Pack multiple chunks in a single upload
-        while (((int)(nextChunkPosition - currentChunkPosition) < _options.ChunksPackSize || _options.ChunksPackSize == -1) && i < chunksPositions.Length - 1)
+        while (nextChunkPosition - currentChunkPosition < packSize && i < chunksPositions.Length - 1)
         {
           i++;
           nextChunkPosition = i == chunksPositions.Length - 1
